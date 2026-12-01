@@ -22,8 +22,21 @@ export const Preview: React.FC<PreviewProps> = ({ content, isProcessing, onClear
     darkLink.rel = 'stylesheet';
     darkLink.href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
     darkLink.id = 'highlight-theme-dark';
-    darkLink.media = '(prefers-color-scheme: dark)';
     document.head.appendChild(darkLink);
+
+    const syncHighlightTheme = () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      link.disabled = isDark;
+      darkLink.disabled = !isDark;
+    };
+
+    syncHighlightTheme();
+
+    const observer = new MutationObserver(syncHighlightTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
 
     // Add KaTeX styles for math rendering
     const katexLink = document.createElement('link');
@@ -34,6 +47,7 @@ export const Preview: React.FC<PreviewProps> = ({ content, isProcessing, onClear
     document.head.appendChild(katexLink);
 
     return () => {
+      observer.disconnect();
       document.getElementById('highlight-theme-light')?.remove();
       document.getElementById('highlight-theme-dark')?.remove();
       document.getElementById('katex-styles')?.remove();
@@ -64,8 +78,20 @@ export const Preview: React.FC<PreviewProps> = ({ content, isProcessing, onClear
         border-bottom: 1px solid #ccc;
         padding-bottom: 0.2em;
       }
+      .dark .preview-content h1 {
+        border-bottom-color: #4b5563;
+      }
       .preview-content h2 { font-size: ${settings.fontSize.headings * 0.85}px; }
       .preview-content h3 { font-size: ${settings.fontSize.headings * 0.75}px; }
+
+      .preview-content hr {
+        border: 0;
+        border-top: 2px solid #d1d5db;
+        margin: 2.5em 0;
+      }
+      .dark .preview-content hr {
+        border-top-color: #4b5563;
+      }
       
       .preview-content code, .preview-content pre {
         font-family: ${settings.fonts.code};
@@ -172,8 +198,7 @@ export const Preview: React.FC<PreviewProps> = ({ content, isProcessing, onClear
                    prose-code:text-blue-600 dark:prose-code:text-blue-400 prose-code:bg-blue-50 dark:prose-code:bg-blue-900/30 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
                    prose-pre:bg-gray-50 dark:prose-pre:bg-gray-900/50 prose-pre:border prose-pre:border-gray-200 dark:prose-pre:border-gray-800 prose-pre:rounded-xl
                    prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:bg-blue-50/50 dark:prose-blockquote:bg-blue-900/10 prose-blockquote:py-1 prose-blockquote:rounded-r-lg
-                   prose-img:rounded-xl prose-img:shadow-lg
-                   [&&_hr]:border-gray-200 dark:[&&_hr]:border-gray-800 [&&_hr]:my-12"
+                   prose-img:rounded-xl prose-img:shadow-lg"
         dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
       />
     </div>
