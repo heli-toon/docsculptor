@@ -8,6 +8,7 @@ import { PasteInput } from './components/PasteInput';
 import { useTheme } from './hooks/useTheme';
 import { useMarkdown } from './hooks/useMarkdown';
 import { usePdfExport } from './hooks/usePdfExport';
+import { inferFileName, sanitizeFileBaseName } from './utils/inferFileName';
 import type { MarkdownFile, PdfSettings } from './types';
 
 function App() {
@@ -65,7 +66,7 @@ function App() {
 
   const handlePastePreview = (content: string, type: 'markdown' | 'html') => {
     setCurrentFile({
-      name: `pasted-content.${type === 'markdown' ? 'md' : 'html'}`,
+      name: inferFileName(content, type),
       content,
       type,
       size: new Blob([content]).size,
@@ -73,12 +74,27 @@ function App() {
     });
   };
 
+  const handleRenameFile = useCallback((newBaseName: string) => {
+    setCurrentFile(prev => {
+      if (!prev) return prev;
+      const extMatch = prev.name.match(/\.(md|markdown|html|htm)$/i);
+      const ext = extMatch ? extMatch[0] : `.${prev.type === 'markdown' ? 'md' : 'html'}`;
+      const currentBase = extMatch ? prev.name.slice(0, -extMatch[0].length) : prev.name;
+      const sanitizedBase = sanitizeFileBaseName(newBaseName, currentBase || 'document');
+      return {
+        ...prev,
+        name: `${sanitizedBase}${ext}`,
+      };
+    });
+  }, []);
+
   const handleExport = useCallback(async () => {
     if (!processedHtml) return;
     try {
-      const fileName = currentFile
-        ? currentFile.name.replace(/\.[^/.]+$/, '')
+      const strippedName = currentFile
+        ? currentFile.name.replace(/\.(md|markdown|html|htm)$/i, '')
         : 'document';
+      const fileName = sanitizeFileBaseName(strippedName, 'document');
       await exportToPdf(processedHtml, fileName, settings);
     } catch (error) {
       console.error('Export failed:', error);
@@ -149,6 +165,7 @@ function App() {
       <Toolbar
         currentFile={currentFile}
         onExport={handleExport}
+        onRenameFile={handleRenameFile}
         onSettingsToggle={handleSettingsToggle}
         isExporting={isExporting}
         exportProgress={exportProgress}

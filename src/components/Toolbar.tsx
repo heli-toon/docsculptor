@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ThemeToggle } from './ThemeToggle';
 import type { MarkdownFile } from '../types';
 
 interface ToolbarProps {
   currentFile: MarkdownFile | null;
   onExport: () => void;
+  onRenameFile?: (newBaseName: string) => void;
   onSettingsToggle: () => void;
   isExporting: boolean;
   exportProgress: number;
@@ -15,32 +16,87 @@ interface ToolbarProps {
 export const Toolbar: React.FC<ToolbarProps> = ({
   currentFile,
   onExport,
+  onRenameFile,
   onSettingsToggle,
   isExporting,
   exportProgress,
   settingsOpen,
   canExport
 }) => {
+  const [editing, setEditing] = useState<{ fileKey: string; value: string } | null>(null);
+
+  const isEditingName = !!(currentFile && editing && editing.fileKey === currentFile.name);
+
+  const startEditing = () => {
+    if (!currentFile || !onRenameFile) return;
+    const baseName = currentFile.name.replace(/\.(md|markdown|html|htm)$/i, '');
+    setEditing({ fileKey: currentFile.name, value: baseName });
+  };
+
+  const commitRename = () => {
+    if (!isEditingName || !editing) return;
+    const trimmed = editing.value.trim();
+    setEditing(null);
+    if (trimmed && onRenameFile) {
+      onRenameFile(trimmed);
+    }
+  };
+
+  const cancelEditing = () => {
+    setEditing(null);
+  };
+
   return (
     <div className="flex items-center justify-between p-4 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-      <div className="flex items-center space-x-4">
-        <div className="flex items-center space-x-2">
+      <div className="flex items-center space-x-4 min-w-0">
+        <div className="flex items-center space-x-2 shrink-0">
           <i className="bi bi-file-earmark-pdf text-2xl text-blue-600" />
           <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
             DocSculptor
           </h1>
         </div>
         {currentFile && (
-          <div className="hidden md:flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+          <div className="hidden md:flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400 min-w-0">
             <span>•</span>
-            <span>{currentFile.name}</span>
-            <span>•</span>
-            <span>{(currentFile.size / 1024).toFixed(1)} KB</span>
+            {isEditingName && editing ? (
+              <input
+                type="text"
+                value={editing.value}
+                onChange={(e) => setEditing({ ...editing, value: e.target.value })}
+                onBlur={commitRename}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitRename();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    cancelEditing();
+                  }
+                }}
+                autoFocus
+                aria-label="Document filename"
+                className="px-2 py-0.5 text-sm rounded border border-blue-500 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none w-52"
+              />
+            ) : onRenameFile ? (
+              <button
+                type="button"
+                onClick={startEditing}
+                title="Click to rename document"
+                className="group inline-flex items-center space-x-1.5 rounded px-1.5 py-0.5 -mx-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-800 dark:hover:text-gray-200 transition-colors cursor-pointer min-w-0"
+              >
+                <span className="truncate max-w-[200px] lg:max-w-[300px]">{currentFile.name}</span>
+                <i className="bi bi-pencil text-xs opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+              </button>
+            ) : (
+              <span className="truncate max-w-[200px] lg:max-w-[300px]">{currentFile.name}</span>
+            )}
+            <span className="shrink-0">•</span>
+            <span className="shrink-0">{(currentFile.size / 1024).toFixed(1)} KB</span>
           </div>
         )}
       </div>
 
-      <div className="flex items-center space-x-3">
+      <div className="flex items-center space-x-3 shrink-0">
         <button
           onClick={onSettingsToggle}
           data-settings-trigger
