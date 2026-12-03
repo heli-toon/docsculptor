@@ -1,4 +1,5 @@
 import jsPDF from 'jspdf';
+import { getPdfFontFamily } from '../constants/fonts';
 import type { PdfSettings } from '../types';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
@@ -25,6 +26,10 @@ export const useTextPdfExport = () => {
           Legal: 'legal'
         }[settings.pageFormat]
       });
+
+      const bodyPdfFont = getPdfFontFamily(settings.fonts.body, 'helvetica');
+      const headingPdfFont = getPdfFontFamily(settings.fonts.headings, 'helvetica');
+      const codePdfFont = getPdfFontFamily(settings.fonts.code, 'courier');
 
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
@@ -136,7 +141,7 @@ export const useTextPdfExport = () => {
         const fullText = getCleanTextContent(element, false);
         
         if (fullText.trim()) {
-          pdf.setFont('helvetica', 'normal');
+          pdf.setFont(bodyPdfFont, 'normal');
           pdf.setFontSize(settings.fontSize.body);
           const lines = pdf.splitTextToSize(fullText, maxWidth);
           renderLines(lines, margin, 1.2, settings.fontSize.body);
@@ -174,7 +179,7 @@ export const useTextPdfExport = () => {
             
             if (text.trim()) {
               yPosition += 5; // Reduced from 8
-              pdf.setFont('helvetica', 'bold');
+              pdf.setFont(headingPdfFont, 'bold');
               pdf.setFontSize(fontSize);
               
               const lines = pdf.splitTextToSize(text, maxWidth);
@@ -205,7 +210,7 @@ export const useTextPdfExport = () => {
             
             if (text.trim()) {
               yPosition += 5; // Reduced from 8
-              pdf.setFont('courier', 'normal');
+              pdf.setFont(codePdfFont, 'normal');
               pdf.setFontSize(Math.max(settings.fontSize.code, 8));
               
               // Split by actual line breaks and process each line
@@ -262,7 +267,7 @@ export const useTextPdfExport = () => {
                 const availableWidth = pageWidth - settings.margins.right - listX;
 
                 if (text.trim()) {
-                  pdf.setFont('helvetica', 'normal');
+                  pdf.setFont(bodyPdfFont, 'normal');
                   pdf.setFontSize(settings.fontSize.body);
 
                   const bulletWidth = pdf.getTextWidth(bullet);
@@ -332,7 +337,7 @@ export const useTextPdfExport = () => {
             if (rows.length > 0) {
               const numCols = Math.max(...rows.map(r => r.length));
               const colWidth = (maxWidth - 10) / numCols;
-              pdf.setFont('helvetica', 'normal');
+              pdf.setFont(bodyPdfFont, 'normal');
               pdf.setFontSize(settings.fontSize.body - 1);
               pdf.setLineWidth(0.2);
               
@@ -365,9 +370,9 @@ export const useTextPdfExport = () => {
                   
                   // Draw text
                   if (isHeader) {
-                    pdf.setFont('helvetica', 'bold');
+                    pdf.setFont(bodyPdfFont, 'bold');
                   } else {
-                    pdf.setFont('helvetica', 'normal');
+                    pdf.setFont(bodyPdfFont, 'normal');
                   }
                   
                   const lines = cellLines[colIndex];
@@ -390,7 +395,7 @@ export const useTextPdfExport = () => {
               checkPageBreak(lineHeight * 3);
               yPosition += 3;
               
-              pdf.setFont('helvetica', 'italic');
+              pdf.setFont(bodyPdfFont, 'italic');
               pdf.setFontSize(settings.fontSize.body - 1);
               pdf.setTextColor(80, 80, 80);
               
@@ -458,7 +463,7 @@ export const useTextPdfExport = () => {
         const totalPages = pdf.getNumberOfPages();
         for (let i = 1; i <= totalPages; i++) {
           pdf.setPage(i);
-          pdf.setFont('helvetica', 'normal');
+          pdf.setFont(bodyPdfFont, 'normal');
           pdf.setFontSize(10);
           pdf.setTextColor(150, 150, 150);
           

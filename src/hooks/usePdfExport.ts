@@ -4,6 +4,19 @@ import { useTextPdfExport } from './useTextPdfExport';
 import type { PdfSettings } from '../types';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
+const ensureFontsLoaded = async (settings: PdfSettings): Promise<void> => {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+
+  await Promise.allSettled([
+    document.fonts.load(`400 ${settings.fontSize.body}px ${settings.fonts.body}`),
+    document.fonts.load(`700 ${settings.fontSize.body}px ${settings.fonts.body}`),
+    document.fonts.load(`600 ${settings.fontSize.headings}px ${settings.fonts.headings}`),
+    document.fonts.load(`700 ${settings.fontSize.headings}px ${settings.fonts.headings}`),
+    document.fonts.load(`400 ${settings.fontSize.code}px ${settings.fonts.code}`),
+  ]);
+  await document.fonts.ready;
+};
+
 export const usePdfExport = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
@@ -164,6 +177,8 @@ export const usePdfExport = () => {
     };
 
     setExportProgress(60);
+
+    await ensureFontsLoaded(settings);
 
     type PdfLink = {
       left: number;

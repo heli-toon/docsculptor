@@ -1,4 +1,11 @@
 import React, { useState } from 'react';
+import {
+  BODY_FONT_OPTIONS,
+  CODE_FONT_OPTIONS,
+  HEADING_FONT_OPTIONS,
+  type FontCategory,
+  type FontOption,
+} from '../constants/fonts';
 import type { PdfSettings } from '../types';
 
 const MIN_MARGIN_MM = 0;
@@ -12,6 +19,85 @@ const PAGE_SIZES_MM = {
 } as const;
 
 type MarginSide = keyof PdfSettings['margins'];
+type FontTarget = keyof PdfSettings['fonts'];
+
+const CATEGORY_LABELS: Record<FontCategory, string> = {
+  'sans-serif': 'Sans-Serif',
+  serif: 'Serif',
+  monospace: 'Monospace',
+};
+
+const FONT_SELECTORS: ReadonlyArray<{
+  key: FontTarget;
+  title: string;
+  prefix: string;
+  iconClass: string;
+  options: readonly FontOption[];
+  groupByCategory: boolean;
+}> = [
+  {
+    key: 'body',
+    title: 'Body Font',
+    prefix: 'Body',
+    iconClass: 'bi-fonts',
+    options: BODY_FONT_OPTIONS,
+    groupByCategory: true,
+  },
+  {
+    key: 'headings',
+    title: 'Heading Font',
+    prefix: 'Heading',
+    iconClass: 'bi-type-h1',
+    options: HEADING_FONT_OPTIONS,
+    groupByCategory: true,
+  },
+  {
+    key: 'code',
+    title: 'Code Font',
+    prefix: 'Code',
+    iconClass: 'bi-code-slash',
+    options: CODE_FONT_OPTIONS,
+    groupByCategory: false,
+  },
+];
+
+const FONT_SIZE_CONTROLS: ReadonlyArray<{
+  key: keyof PdfSettings['fontSize'];
+  label: string;
+  min: number;
+  max: number;
+}> = [
+  { key: 'body', label: 'Body Size', min: 10, max: 24 },
+  { key: 'headings', label: 'Heading Size', min: 16, max: 48 },
+  { key: 'code', label: 'Code Size', min: 8, max: 22 },
+];
+
+const renderFontOptions = (
+  options: readonly FontOption[],
+  prefix: string,
+  groupByCategory: boolean
+) => {
+  if (!groupByCategory) {
+    return options.map((option) => (
+      <option key={option.id} value={option.value}>
+        {prefix}: {option.label}
+      </option>
+    ));
+  }
+
+  const categories = Array.from(new Set(options.map((option) => option.category)));
+  return categories.map((category) => (
+    <optgroup key={category} label={CATEGORY_LABELS[category]}>
+      {options
+        .filter((option) => option.category === category)
+        .map((option) => (
+          <option key={option.id} value={option.value}>
+            {prefix}: {option.label}
+          </option>
+        ))}
+    </optgroup>
+  ));
+};
 
 interface SettingsProps {
   settings: PdfSettings;
@@ -227,54 +313,41 @@ export const Settings: React.FC<SettingsProps> = ({
             <div className="space-y-4">
               {/* Font Families */}
               <div className="space-y-3">
-                <div className="flex items-center space-x-2">
-                  <i className="bi bi-fonts text-gray-400" />
-                  <select title='Body Font'
-                    value={settings.fonts.body}
-                    onChange={(e) => updateNestedSettings('fonts', { body: e.target.value })}
-                    className="flex-1 p-2 border border-gray-300 dark:border-gray-600 rounded text-xs bg-white dark:bg-gray-800"
-                  >
-                    <option value="system-ui, sans-serif">Body: System Sans</option>
-                    <option value="Georgia, serif">Body: Georgia</option>
-                    <option value="Times, serif">Body: Times</option>
-                  </select>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <i className="bi bi-type-h1 text-gray-400" />
-                  <select title='Heading Font'
-                    value={settings.fonts.headings}
-                    onChange={(e) => updateNestedSettings('fonts', { headings: e.target.value })}
-                    className="flex-1 p-2 border border-gray-300 dark:border-gray-600 rounded text-xs bg-white dark:bg-gray-800"
-                  >
-                    <option value="system-ui, sans-serif">Heading: System Sans</option>
-                    <option value="Georgia, serif">Heading: Georgia</option>
-                    <option value="Arial, sans-serif">Heading: Arial</option>
-                  </select>
-                </div>
+                {FONT_SELECTORS.map(({ key, title, prefix, iconClass, options, groupByCategory }) => (
+                  <div key={key} className="flex items-center space-x-2">
+                    <i className={`bi ${iconClass} text-gray-400`} />
+                    <select
+                      title={title}
+                      aria-label={title}
+                      value={settings.fonts[key]}
+                      onChange={(e) => updateNestedSettings('fonts', { [key]: e.target.value })}
+                      className="flex-1 p-2 border border-gray-300 dark:border-gray-600 rounded text-xs bg-white dark:bg-gray-800"
+                    >
+                      {renderFontOptions(options, prefix, groupByCategory)}
+                    </select>
+                  </div>
+                ))}
               </div>
 
               {/* Font Sizes */}
               <div className="space-y-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] text-gray-500 uppercase">Body Size</span>
-                    <span className="text-[10px] font-bold text-blue-500">{settings.fontSize.body}px</span>
+                {FONT_SIZE_CONTROLS.map(({ key, label, min, max }) => (
+                  <div key={key}>
+                    <div className="flex justify-between mb-1">
+                      <span className="text-[10px] text-gray-500 uppercase">{label}</span>
+                      <span className="text-[10px] font-bold text-blue-500">{settings.fontSize[key]}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label={label}
+                      min={min}
+                      max={max}
+                      value={settings.fontSize[key]}
+                      onChange={(e) => updateNestedSettings('fontSize', { [key]: Number(e.target.value) })}
+                      className="w-full accent-blue-500"
+                    />
                   </div>
-                  <input type="range" min="10" max="24" value={settings.fontSize.body}
-                    onChange={(e) => updateNestedSettings('fontSize', { body: Number(e.target.value) })}
-                    className="w-full accent-blue-500"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] text-gray-500 uppercase">Heading Size</span>
-                    <span className="text-[10px] font-bold text-blue-500">{settings.fontSize.headings}px</span>
-                  </div>
-                  <input type="range" min="16" max="48" value={settings.fontSize.headings}
-                    onChange={(e) => updateNestedSettings('fontSize', { headings: Number(e.target.value) })}
-                    className="w-full accent-blue-500"
-                  />
-                </div>
+                ))}
               </div>
             </div>
           </section>

@@ -9,6 +9,7 @@ import { useTheme } from './hooks/useTheme';
 import { useMarkdown } from './hooks/useMarkdown';
 import { usePdfExport } from './hooks/usePdfExport';
 import { inferFileName, sanitizeFileBaseName } from './utils/inferFileName';
+import { DEFAULT_FONTS } from './constants/fonts';
 import type { MarkdownFile, PdfSettings } from './types';
 
 function App() {
@@ -24,11 +25,7 @@ function App() {
     exportMode: 'image',
     margins: { top: 20, right: 20, bottom: 20, left: 20 },
     fontSize: { body: 14, headings: 24, code: 12 },
-    fonts: {
-      body: 'system-ui, sans-serif',
-      headings: 'system-ui, sans-serif',
-      code: 'Monaco, monospace'
-    },
+    fonts: { ...DEFAULT_FONTS },
     includeTableOfContents: false,
     includeCoverPage: false,
     includePageNumbers: false,
