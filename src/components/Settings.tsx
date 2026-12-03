@@ -3,9 +3,9 @@ import {
   BODY_FONT_OPTIONS,
   CODE_FONT_OPTIONS,
   HEADING_FONT_OPTIONS,
-  type FontCategory,
   type FontOption,
 } from '../constants/fonts';
+import { FontSelect } from './FontSelect';
 import type { PdfSettings } from '../types';
 
 const MIN_MARGIN_MM = 0;
@@ -20,12 +20,6 @@ const PAGE_SIZES_MM = {
 
 type MarginSide = keyof PdfSettings['margins'];
 type FontTarget = keyof PdfSettings['fonts'];
-
-const CATEGORY_LABELS: Record<FontCategory, string> = {
-  'sans-serif': 'Sans-Serif',
-  serif: 'Serif',
-  monospace: 'Monospace',
-};
 
 const FONT_SELECTORS: ReadonlyArray<{
   key: FontTarget;
@@ -71,33 +65,6 @@ const FONT_SIZE_CONTROLS: ReadonlyArray<{
   { key: 'headings', label: 'Heading Size', min: 16, max: 48 },
   { key: 'code', label: 'Code Size', min: 8, max: 22 },
 ];
-
-const renderFontOptions = (
-  options: readonly FontOption[],
-  prefix: string,
-  groupByCategory: boolean
-) => {
-  if (!groupByCategory) {
-    return options.map((option) => (
-      <option key={option.id} value={option.value}>
-        {prefix}: {option.label}
-      </option>
-    ));
-  }
-
-  const categories = Array.from(new Set(options.map((option) => option.category)));
-  return categories.map((category) => (
-    <optgroup key={category} label={CATEGORY_LABELS[category]}>
-      {options
-        .filter((option) => option.category === category)
-        .map((option) => (
-          <option key={option.id} value={option.value}>
-            {prefix}: {option.label}
-          </option>
-        ))}
-    </optgroup>
-  ));
-};
 
 interface SettingsProps {
   settings: PdfSettings;
@@ -316,15 +283,15 @@ export const Settings: React.FC<SettingsProps> = ({
                 {FONT_SELECTORS.map(({ key, title, prefix, iconClass, options, groupByCategory }) => (
                   <div key={key} className="flex items-center space-x-2">
                     <i className={`bi ${iconClass} text-gray-400`} />
-                    <select
-                      title={title}
-                      aria-label={title}
+                    <FontSelect
+                      label={title}
+                      prefix={prefix}
                       value={settings.fonts[key]}
-                      onChange={(e) => updateNestedSettings('fonts', { [key]: e.target.value })}
-                      className="flex-1 p-2 border border-gray-300 dark:border-gray-600 rounded text-xs bg-white dark:bg-gray-800"
-                    >
-                      {renderFontOptions(options, prefix, groupByCategory)}
-                    </select>
+                      onChange={(value) => updateNestedSettings('fonts', { [key]: value })}
+                      options={options}
+                      groupByCategory={groupByCategory}
+                      className="flex-1"
+                    />
                   </div>
                 ))}
               </div>

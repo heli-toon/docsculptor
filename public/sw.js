@@ -1,4 +1,4 @@
-const CACHE_NAME = 'docsculptor-v1'
+const CACHE_NAME = 'docsculptor-v2'
 const APP_SHELL = ['/']
 
 self.addEventListener('install', (event) => {
