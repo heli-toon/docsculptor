@@ -50,7 +50,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
     <div className="flex items-center justify-between p-4 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
       <div className="flex items-center space-x-4 min-w-0">
         <div className="flex items-center space-x-2 shrink-0">
-          <i className="bi bi-file-earmark-pdf text-2xl text-blue-600" />
+          <img
+            src="/logo.png"
+            alt="DocSculptor logo"
+            className="w-8 h-8 object-contain shrink-0"
+          />
           <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
             DocSculptor
           </h1>
