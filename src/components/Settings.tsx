@@ -69,6 +69,7 @@ const FONT_SIZE_CONTROLS: ReadonlyArray<{
 interface SettingsProps {
   settings: PdfSettings;
   onSettingsChange: (settings: PdfSettings) => void;
+  onReset?: () => void;
   isOpen: boolean;
   onToggle: () => void;
 }
@@ -76,6 +77,7 @@ interface SettingsProps {
 export const Settings: React.FC<SettingsProps> = ({
   settings,
   onSettingsChange,
+  onReset,
   isOpen,
   onToggle
 }) => {
@@ -126,6 +128,7 @@ export const Settings: React.FC<SettingsProps> = ({
   return (
     <div
       data-settings-panel
+      data-print-hide
       className={`
       fixed right-0 top-0 h-full w-full sm:w-80 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 
       transform transition-transform duration-300 ease-in-out z-40 shadow-2xl
@@ -320,7 +323,7 @@ export const Settings: React.FC<SettingsProps> = ({
           </section>
 
           {/* Margins Section */}
-          <section className="space-y-4 pb-10" aria-labelledby="layout-margins-heading">
+          <section className="space-y-4" aria-labelledby="layout-margins-heading">
             <h3 id="layout-margins-heading" className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Layout Margins</h3>
             <div className="grid grid-cols-2 gap-3">
               {['top', 'right', 'bottom', 'left'].map((dir) => (
@@ -347,6 +350,22 @@ export const Settings: React.FC<SettingsProps> = ({
               </p>
             )}
           </section>
+
+          {onReset && (
+            <section className="pt-4 pb-8 border-t border-gray-200 dark:border-gray-700">
+              <button
+                type="button"
+                onClick={() => {
+                  setMarginError(null);
+                  onReset();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
+                <span>Reset to Defaults</span>
+              </button>
+            </section>
+          )}
         </div>
       </div>
     </div>

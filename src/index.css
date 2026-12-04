@@ -69,6 +69,26 @@
   .hover-lift:hover {
     transform: translateY(-2px);
   }
+
+  .animate-toast-in {
+    animation: toastIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes toastIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+}
+
+::selection {
+  background-color: rgba(37, 99, 235, 0.2);
 }
 
 ::-webkit-scrollbar {
@@ -153,4 +173,83 @@
   display: inline-block !important;
   margin-top: 0.08em !important;
   margin-bottom: 0.08em !important;
+}
+
+@media print {
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  .print-expand {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .print-surface {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
+  .preview-content {
+    padding: 0 !important;
+    color: #111827 !important;
+  }
+
+  .preview-content h1,
+  .preview-content h2,
+  .preview-content h3,
+  .preview-content h4,
+  .preview-content h5,
+  .preview-content h6,
+  .preview-content p,
+  .preview-content li,
+  .preview-content td,
+  .preview-content th,
+  .preview-content strong,
+  .preview-content blockquote {
+    color: #111827 !important;
+  }
+
+  .preview-content a {
+    color: #1d4ed8 !important;
+  }
+
+  .preview-content pre,
+  .preview-content code,
+  .preview-content blockquote {
+    background-color: #f9fafb !important;
+    border-color: #d1d5db !important;
+  }
+
+  .preview-content th {
+    background-color: #f3f4f6 !important;
+  }
+
+  .preview-content table,
+  .preview-content th,
+  .preview-content td,
+  .preview-content hr,
+  .preview-content h1 {
+    border-color: #d1d5db !important;
+  }
+
+  .preview-content pre,
+  .preview-content table,
+  .preview-content blockquote,
+  .preview-content img {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

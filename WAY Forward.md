@@ -80,36 +80,157 @@ This roadmap breaks down the requested fixes, enhancements, and recommended next
 
 ---
 
-## Phase 5: Recommended Extra Features to Benefit DocSculptor
+## Phase 5: UX Polish, Settings Persistence & Non-Blocking Feedback
 
-Based on the current architecture (`src/types/index.ts`, `ideas.txt`, `App.tsx`, `Settings.tsx`, `usePdfExport.ts`), these high-value additions fit naturally into the codebase:
+### Context & Current State
+- `settings` in `src/App.tsx` resets to defaults on every page reload instead of persisting user preferences.
+- `handleExport` and `handleSaveDraft` in `src/App.tsx` currently call native `alert()`, which blocks interaction during `Ctrl+E` / `Ctrl+S` workflows.
+- `src/components/Preview.tsx` has a Clear Preview button, while `ideas.txt` highlights quick-win clipboard copy and browser print preview support. (Note: inline filename renaming in `src/components/Toolbar.tsx` was completed as part of Phase 2.)
 
-### 1. Quick Wins (High Impact, Low Effort)
-- [ ] **Wire Up Unused `PdfSettings` Fields (`headerText`, `footerText`, `includeCoverPage`)**
-  - These fields are already defined in `src/types/index.ts` and initialized in `src/App.tsx`, but have no controls in `Settings.tsx` or rendering logic in `usePdfExport.ts` / `useTextPdfExport.ts`. Adding custom running headers/footers (with optional `{{title}}`, `{{page}}`, `{{totalPages}}`, `{{date}}` variables) and a clean Cover Page generator unlocks major document polish immediately.
-- [ ] **Persist Export Settings in `localStorage`**
-  - Save and restore `settings` (fonts, page format, margins, export mode) automatically so users don't reconfigure preferences on every reload.
-- [ ] **Replace Native `alert()` Calls with Toast Notifications**
-  - `src/App.tsx` currently uses `alert()` for draft save feedback and export errors. Non-blocking toast notifications will make `Ctrl+S`, `Ctrl+E`, and validation feedback feel modern and smooth.
-- [ ] **Editable Document Filename in Toolbar / Paste Panel**
-  - Complement Phase 2's heading inference by letting users click the filename in `Toolbar.tsx` to rename it before PDF export.
-- [ ] **Copy Rendered HTML / Print Preview Shortcut**
-  - Add a quick button in `Preview.tsx` to copy sanitized HTML or invoke clean `@media print` browser printing.
+### Deliverables
+- [x] **Persist Export Settings in `localStorage`:**
+  - [x] Store `PdfSettings` under a versioned key (e.g., `docsculptor_settings_v1`) and restore on startup in `src/App.tsx` using a deep-merge helper against default settings so newly added fields never break older saved configs.
+  - [x] Add a **Reset to Defaults** action in `src/components/Settings.tsx`.
+- [x] **Toast Notification System:**
+  - [x] Build a lightweight toast component/hook (e.g., `src/components/Toast.tsx` / `src/hooks/useToast.ts`) supporting `success`, `info`, and `error` variants with auto-dismiss and accessible `role="status"` / `aria-live="polite"`.
+  - [x] Replace `alert()` calls in `src/App.tsx` (`handleExport`, `handleSaveDraft`) and surface actionable export/validation errors cleanly.
+- [x] **Preview Quick Actions (Copy HTML & Print Preview):**
+  - [x] Add a **Copy HTML** button in `src/components/Preview.tsx` that copies sanitized HTML (`sanitizeHtml`) via `navigator.clipboard.writeText` with toast confirmation.
+  - [x] Add a **Print** button and `@media print` stylesheet rules in `src/index.css` so browser print/save-as-PDF hides the `Toolbar`, upload/paste column, and `Settings` drawer cleanly.
 
-### 2. Core Workflow Upgrades (Medium Effort)
-- [ ] **Live-Editing Split Mode & Auto-Preview**
-  - Currently `PasteInput.tsx` uses a static `<textarea>` and requires clicking **Preview** on every edit. Adding a debounced "Live Auto-Preview" toggle (plus basic Markdown formatting toolbar buttons and word/character/reading-time stats) turns DocSculptor into a true Markdown studio.
-- [ ] **Auto-Save Drafts & Recent Documents History**
-  - Upgrade manual `Ctrl+S` single-draft storage in `App.tsx` to automatic debounced draft persistence and a recent documents list.
-- [ ] **Document Styling Presets / Templates**
-  - Offer one-click typography + margin + TOC presets (*Technical Spec*, *Academic Paper*, *Minimalist Brief*, *Resume*) that populate `PdfSettings`—and allow saving custom user presets.
-- [ ] **Page Break Preview & Manual Page Break Support**
-  - Render visual A4/Letter/Legal page boundaries in `Preview.tsx` (optional "Print Layout View" toggle) and support an explicit page-break marker (e.g., `<!-- pagebreak -->` or `\newpage`) respected by both Image and Text PDF exports.
+### Acceptance Check
+- [ ] Change Body Font, margins, and Export Mode in `Settings.tsx`, reload the page, and confirm all settings persist accurately.
+- [ ] Press `Ctrl+S` with and without active content and confirm non-blocking toast notifications appear instead of browser `alert()` dialogs.
+- [ ] Click **Copy HTML** and **Print** in `Preview.tsx` and verify clean clipboard HTML output and print-only document layout.
 
-### 3. Rich Content & Export Capabilities (Longer Term)
-- [ ] **Mermaid Diagrams & Callouts/Admonitions**
-  - Support `mermaid` fenced code blocks (flowcharts, sequence diagrams) and GitHub-style alerts (`> [!NOTE]`, `> [!WARNING]`) in `useMarkdown.ts` and `Preview.tsx`.
-- [ ] **True Custom Font Embedding in Text PDF Mode**
-  - Support embedding `.ttf` font subsets (like Arial/Liberation Sans, Inter, JetBrains Mono) into `jsPDF` VFS so Text PDF exports retain exact typography and full Unicode/emoji coverage instead of stripping special characters in `useTextPdfExport.ts`.
-- [ ] **Multi-Format Export & Batch Queue**
-  - Export clean standalone `.html` (with embedded CSS/KaTeX), `.md`, or `.docx`, and support dropping multiple `.md` files for batch PDF generation packaged as a `.zip`.
+---
+
+## Phase 6: Running Headers, Footers & Cover Page Generation
+
+### Context & Current State
+- `PdfSettings` in `src/types/index.ts` already defines `headerText`, `footerText`, and `includeCoverPage`, and `src/App.tsx` initializes them (`''`, `''`, `false`).
+- `src/components/Settings.tsx` currently renders controls only for `includeTableOfContents` and `includePageNumbers`, and neither `src/hooks/usePdfExport.ts` nor `src/hooks/useTextPdfExport.ts` renders custom headers, footers, or a cover page.
+
+### Deliverables
+- [ ] **Document Metadata & Token Helper:**
+  - [ ] Create a shared helper (e.g., `src/utils/pdfTokens.ts`) to resolve template variables in `headerText` and `footerText`: `{{title}}`, `{{page}}`, `{{totalPages}}`, and `{{date}}`.
+  - [ ] Optionally extend `PdfSettings` (e.g., `coverSubtitle?: string`, `coverAuthor?: string`) with backward-compatible defaults.
+- [ ] **Settings UI Controls:**
+  - [ ] Add **Cover Page** toggle (and optional subtitle/author inputs when enabled) under **Document Features** in `src/components/Settings.tsx`.
+  - [ ] Add **Header Text** and **Footer Text** inputs with inline token hints (`{{title}}`, `{{page}}`, `{{totalPages}}`, `{{date}}`).
+- [ ] **Export Rendering (Image & Text Modes):**
+  - [ ] Update `exportImageToPdf` in `src/hooks/usePdfExport.ts` to prepend a styled Cover Page when `includeCoverPage` is enabled and render running headers/footers across pages without colliding with `includePageNumbers`.
+  - [ ] Update `exportTextToPdf` in `src/hooks/useTextPdfExport.ts` to render the Cover Page and running headers/footers consistently, respecting `margins` and suppressing running headers/footers on the cover page when appropriate.
+
+### Acceptance Check
+- [ ] Enable **Cover Page** and set `headerText` to `{{title}}` and `footerText` to `Page {{page}} of {{totalPages}}`.
+- [ ] Export in both **Image Mode** and **Text Mode** and verify the cover page precedes the document/TOC and headers/footers resolve accurately on every content page.
+
+---
+
+## Phase 7: Live Editing Studio, Auto-Save & Recent Documents History
+
+### Context & Current State
+- `src/components/PasteInput.tsx` uses a plain `<textarea>` with manual **Preview** submission and maintains its own local `content` state disconnected from files loaded via `src/components/FileUpload.tsx`.
+- `src/App.tsx` only persists a single `docsculptor_draft` entry in `localStorage` when the user presses `Ctrl+S`.
+
+### Deliverables
+- [ ] **Live Auto-Preview & Editor Synchronization:**
+  - [ ] Add a **Live Preview** toggle (debounced ~250–300ms) in `src/components/PasteInput.tsx` so edits update `Preview.tsx` automatically without clicking **Preview** each time.
+  - [ ] Synchronize uploaded file content into the editor pane so users can inspect and edit uploaded `.md` or `.html` files directly.
+  - [ ] Add a compact Markdown formatting toolbar (Bold, Italic, Heading, Code Block, Link, Table, Horizontal Rule) and live document stats (word count, character count, estimated reading time).
+- [ ] **Auto-Save Drafts & Recent Documents History:**
+  - [ ] Automatically save the active document to `localStorage` (`docsculptor_draft`) on a debounced interval while preserving manual `Ctrl+S` feedback.
+  - [ ] Maintain a **Recent Documents** list (e.g., last 8–10 documents in `localStorage` with a safe size cap, title, type, and timestamp) accessible from a quick switcher in `Toolbar.tsx` or `FileUpload.tsx` with restore and remove actions.
+
+### Acceptance Check
+- [ ] Upload a `.md` file, edit a heading in the editor with Live Preview enabled, and verify `Preview.tsx` updates smoothly without re-uploading.
+- [ ] Refresh the browser and confirm the last active draft is restored automatically and previous documents are selectable from **Recent Documents**.
+
+---
+
+## Phase 8: Document Styling Presets, Print Layout View & Page Breaks
+
+### Context & Current State
+- Typography, margins, page size, and TOC options in `src/components/Settings.tsx` must currently be configured one field at a time.
+- `src/components/Preview.tsx` displays a continuous scrollable container with no visual representation of `A4` / `Letter` / `Legal` page boundaries or explicit page-break directives.
+
+### Deliverables
+- [ ] **Document Styling Presets & Custom Templates:**
+  - [ ] Create a preset registry (e.g., `src/constants/presets.ts`) with curated presets (*Technical Spec*, *Academic Paper*, *Minimalist Brief*, *Resume*) that apply coordinated font families, sizes, margins, and TOC defaults to `PdfSettings`.
+  - [ ] Allow saving and deleting custom user presets in `localStorage` from `src/components/Settings.tsx`.
+- [ ] **Print Layout View in Preview:**
+  - [ ] Add an optional **Page View** toggle in `src/components/Preview.tsx` that renders the preview inside scaled `A4` / `Letter` / `Legal` page-width frames reflecting `orientation` and `margins`.
+- [ ] **Explicit Manual Page Break Support:**
+  - [ ] Support `<!-- pagebreak -->` (and/or `\newpage`) in `src/hooks/useMarkdown.ts`, transforming it into a safe page-break marker permitted by `src/utils/sanitizeHtml.ts`.
+  - [ ] Render a clear visual page-break divider in `Preview.tsx` and honor page-break markers in both `usePdfExport.ts` (Image Mode) and `useTextPdfExport.ts` (Text Mode).
+
+### Acceptance Check
+- [ ] Apply the *Academic Paper* preset in `Settings.tsx` and verify fonts, sizes, and margins update across Preview and PDF export.
+- [ ] Insert `<!-- pagebreak -->` between two sections and confirm both Image Mode and Text Mode exports start the second section on a new PDF page.
+
+---
+
+## Phase 9: Rich Markdown Content — Mermaid Diagrams, Callouts & Footnotes
+
+### Context & Current State
+- `src/hooks/useMarkdown.ts` currently uses `unified` with `remark-gfm`, `remark-breaks`, `remark-emoji`, `remark-math`, `remark-toc`, `rehype-katex`, and `rehype-highlight`, and passes all output through `sanitizeHtml` in `src/utils/sanitizeHtml.ts`.
+- `ideas.txt` highlights Mermaid diagrams, callouts/admonitions, and footnotes as core content enhancements.
+
+### Deliverables
+- [ ] **GitHub-Style Callouts / Admonitions:**
+  - [ ] Support `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, and `> [!CAUTION]` blockquotes in `src/hooks/useMarkdown.ts`.
+  - [ ] Add matching callout styles in `src/components/Preview.tsx` (light and dark modes), `src/hooks/usePdfExport.ts`, and cleanly formatted callout labels in `src/hooks/useTextPdfExport.ts`.
+- [ ] **Mermaid Diagram Rendering:**
+  - [ ] Lazy-load `mermaid` so initial bundle size remains small, rendering `mermaid` fenced code blocks into SVG diagrams in `Preview.tsx` and `usePdfExport.ts` (with clear fallback rendering or notice in Text Mode).
+  - [ ] Re-render diagrams cleanly when switching Light/Dark theme via `ThemeToggle.tsx`.
+- [ ] **Footnotes Polish & Sanitization Audit:**
+  - [ ] Verify `remark-gfm` footnote output (`section.footnotes`, back-links, IDs) passes through `src/utils/sanitizeHtml.ts` intact without relaxing XSS rules (`ALLOW_DATA_ATTR: false`, safe URI regex).
+  - [ ] Style footnotes cleanly in `Preview.tsx`, `usePdfExport.ts`, and `useTextPdfExport.ts`.
+
+### Acceptance Check
+- [ ] Render a document containing a `> [!WARNING]` callout, a `mermaid` flowchart, and GFM footnotes `[^1]`; verify dark/light preview rendering and Image Mode PDF export fidelity.
+
+---
+
+## Phase 10: True Custom Font Embedding & Offline Asset Reliability
+
+### Context & Current State
+- `src/hooks/useTextPdfExport.ts` maps all 17 font options in `src/constants/fonts.ts` down to jsPDF's 3 built-in standard fonts (`helvetica`, `times`, `courier`), and `cleanText` strips emojis and many Unicode characters to avoid WinAnsi encoding corruption.
+- `src/components/Preview.tsx` loads Highlight.js and KaTeX stylesheets from external CDNs (`cdnjs.cloudflare.com` and `cdn.jsdelivr.net`), whereas `public/sw.js` only caches same-origin requests—leaving syntax highlighting and math styling degraded offline.
+
+### Deliverables
+- [ ] **Self-Hosted Preview Assets for Full Offline PWA Support:**
+  - [ ] Replace external CDN `<link>` tags in `src/components/Preview.tsx` with local CSS imports from `katex` (already in `package.json`) and local Highlight.js theme CSS so `public/sw.js` caches all preview styles offline.
+- [ ] **TTF Font Embedding in Text PDF Mode:**
+  - [ ] Bundle or lazy-load `.ttf` font files (e.g., Inter, Roboto, Merriweather, Lora, JetBrains Mono, Liberation Sans/Serif/Mono) and register them into `jsPDF` VFS (`pdf.addFileToVFS` / `pdf.addFont`) in `src/hooks/useTextPdfExport.ts` on demand.
+  - [ ] Add an automated verification test or fallback path to `helvetica`/`times`/`courier` if a font file fails to load.
+- [ ] **Expanded Unicode Support in Text PDF Mode:**
+  - [ ] Relax `cleanText` in `src/hooks/useTextPdfExport.ts` when an embedded Unicode-capable TTF font is active so accented characters, em-dashes, arrows, and technical symbols render accurately instead of being stripped.
+
+### Acceptance Check
+- [ ] Disable network access in DevTools (offline mode) and verify KaTeX equations, code syntax highlighting, and `@fontsource/*` fonts still render in `Preview.tsx`.
+- [ ] Export a document containing accented characters (`é`, `ü`, `—`, `→`) in Text Mode with **Inter** selected and verify the PDF embeds the Inter font and preserves Unicode text.
+
+---
+
+## Phase 11: Multi-Format Export & Batch Processing Queue
+
+### Context & Current State
+- `src/components/FileUpload.tsx` currently processes only `files[0]`, and `src/App.tsx` tracks a single `currentFile` exported exclusively as PDF via `usePdfExport.ts`.
+- `ideas.txt` prioritizes **Batch Processing** and **Export Format Expansion** as top high-impact milestones.
+
+### Deliverables
+- [ ] **Multi-Format Single-Document Export:**
+  - [ ] Add an export format menu alongside **Export PDF** in `src/components/Toolbar.tsx` supporting:
+    - [ ] Standalone `.html` (with embedded theme styles, typography CSS, and KaTeX styles).
+    - [ ] Source `.md` download (especially useful after editing pasted or uploaded content).
+    - [ ] `.docx` export for Office compatibility.
+- [ ] **Multi-File Upload & Batch PDF Queue:**
+  - [ ] Update `src/components/FileUpload.tsx` to accept multiple `.md` / `.markdown` / `.html` files into a managed queue (add, reorder/remove, clear, and preview any queued item).
+  - [ ] Implement a batch export runner with per-file progress, error isolation (one bad file does not abort the batch), and duplicate filename deduplication.
+  - [ ] Package generated PDFs into a single downloadable `.zip` archive (e.g., using `jszip`).
+
+### Acceptance Check
+- [ ] Export a document as standalone `.html` and open it offline in a new browser tab to verify styling and math rendering are self-contained.
+- [ ] Drop 3+ Markdown files onto `FileUpload.tsx`, run batch export, and verify a `.zip` containing all uniquely named PDFs downloads cleanly with accurate progress reporting.

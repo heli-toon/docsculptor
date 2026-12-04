@@ -1,15 +1,33 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { PdfSettings } from '../types';
+import type { ShowToastOptions } from '../hooks/useToast';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 interface PreviewProps {
   content: string;
   isProcessing: boolean;
   onClear?: () => void;
+  onNotify?: (options: ShowToastOptions) => void;
   settings: PdfSettings;
 }
 
-export const Preview: React.FC<PreviewProps> = ({ content, isProcessing, onClear, settings }) => {
+export const Preview: React.FC<PreviewProps> = ({
+  content,
+  isProcessing,
+  onClear,
+  onNotify,
+  settings,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
   useEffect(() => {
     // Add syntax highlighting styles
     const link = document.createElement('link');
@@ -154,6 +172,40 @@ export const Preview: React.FC<PreviewProps> = ({ content, isProcessing, onClear
     `;
   }, [settings]);
 
+  const sanitizedHtml = useMemo(() => (content ? sanitizeHtml(content) : ''), [content]);
+
+  const handleCopyHtml = async () => {
+    if (!sanitizedHtml) return;
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error('Clipboard API is unavailable in this browser context.');
+      }
+      await navigator.clipboard.writeText(sanitizedHtml);
+      setCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
+      onNotify?.({
+        variant: 'success',
+        title: 'HTML copied to clipboard',
+      });
+    } catch {
+      onNotify?.({
+        variant: 'error',
+        title: 'Could not copy HTML',
+        description: 'Clipboard permission was denied or is unavailable in this context.',
+      });
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
   if (isProcessing) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -170,25 +222,55 @@ export const Preview: React.FC<PreviewProps> = ({ content, isProcessing, onClear
       <div className="flex flex-col items-center justify-center h-64 text-gray-500 dark:text-gray-400">
         <i className="bi bi-eye text-4xl mb-3 opacity-50" />
         <p className="text-lg font-medium">Preview will appear here</p>
-        <p className="text-sm">Upload a file to see the rendered content</p>
+        <p className="text-sm">Upload or paste a document to see the rendered preview</p>
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto relative scroll-smooth">
+    <div className="h-full overflow-auto relative scroll-smooth print-expand">
       <style>{dynamicStyles}</style>
 
-      {/* Clear Preview button */}
-      {onClear && (
+      {/* Preview quick actions bar */}
+      <div
+        data-print-hide
+        className="sticky top-0 z-10 flex items-center justify-end gap-2 px-4 py-2.5 bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700"
+      >
         <button
-          onClick={onClear}
-          className="absolute top-4 right-4 z-10 p-2 bg-gray-100/80 dark:bg-gray-700/80 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg transition-all cursor-pointer backdrop-blur-sm shadow-sm"
-          title="Clear Preview"
+          type="button"
+          onClick={handleCopyHtml}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          title="Copy sanitized HTML"
         >
-          <i className="bi bi-x-lg text-red-500" />
+          <i
+            className={`bi ${copied ? 'bi-check2 text-green-600 dark:text-green-400' : 'bi-clipboard'}`}
+            aria-hidden="true"
+          />
+          <span>{copied ? 'Copied' : 'Copy HTML'}</span>
         </button>
-      )}
+
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          title="Print or save via browser print dialog"
+        >
+          <i className="bi bi-printer" aria-hidden="true" />
+          <span>Print</span>
+        </button>
+
+        {onClear && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            title="Clear Preview"
+          >
+            <i className="bi bi-x-lg" aria-hidden="true" />
+            <span>Clear</span>
+          </button>
+        )}
+      </div>
 
       <div
         className="preview-content prose prose-lg dark:prose-invert max-w-none p-8 lg:p-12
@@ -199,7 +281,7 @@ export const Preview: React.FC<PreviewProps> = ({ content, isProcessing, onClear
                    prose-pre:bg-gray-50 dark:prose-pre:bg-gray-900/50 prose-pre:border prose-pre:border-gray-200 dark:prose-pre:border-gray-800 prose-pre:rounded-xl
                    prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:bg-blue-50/50 dark:prose-blockquote:bg-blue-900/10 prose-blockquote:py-1 prose-blockquote:rounded-r-lg
                    prose-img:rounded-xl prose-img:shadow-lg"
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
+        dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
       />
     </div>
   );
