@@ -71,12 +71,12 @@ This roadmap breaks down the requested fixes, enhancements, and recommended next
 ## Phase 4: Verification, Quality & Regression Checks
 
 ### Deliverables
-- [ ] Run TypeScript and production build checks (`npm run build`) with zero errors.
-- [ ] Run ESLint (`npm run lint`) with zero warnings/errors.
-- [ ] Add a test runner (e.g., `vitest` + `@testing-library/react`) since `package.json` currently has no `test` script, and write unit tests for:
-  - [ ] `inferFileName` utility (ATX `#`, Setext, HTML `<h1>`, formatting removal, unsafe chars, empty/no-heading fallback).
-  - [ ] Font registry & `Settings` component option rendering (confirming Arial in body fonts and code font controls).
-  - [ ] `Preview` dark-mode `<hr>` rendering check.
+- [x] Run TypeScript and production build checks (`npm run build`) with zero errors.
+- [x] Run ESLint (`npm run lint`) with zero warnings/errors.
+- [x] Add a test runner (e.g., `vitest` + `@testing-library/react`) since `package.json` currently has no `test` script, and write unit tests for:
+  - [x] `inferFileName` utility (ATX `#`, Setext, HTML `<h1>`, formatting removal, unsafe chars, empty/no-heading fallback).
+  - [x] Font registry & `Settings` component option rendering (confirming Arial in body fonts and code font controls).
+  - [x] `Preview` dark-mode `<hr>` rendering check.
 
 ---
 
