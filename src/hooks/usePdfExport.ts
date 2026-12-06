@@ -2,6 +2,8 @@ import { useState } from 'react';
 import html2pdf from 'html2pdf.js';
 import { useTextPdfExport } from './useTextPdfExport';
 import type { PdfSettings } from '../types';
+import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
+import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 const ensureFontsLoaded = async (settings: PdfSettings): Promise<void> => {
@@ -193,11 +195,15 @@ export const usePdfExport = () => {
       url?: string;
     };
 
+    const documentTitle = resolveDocumentTitle(htmlContent, fileName, settings.coverTitle);
+    const formattedDate = formatPdfDate();
+
     const pdfLinks: PdfLink[] = [];
-    const pageWidth = settings.pageFormat === 'A4' ? 210 :
-      settings.pageFormat === 'Letter' ? 215.9 : 215.9;
-    const pageHeight = settings.pageFormat === 'A4' ? 297 :
+    const rawWidth = settings.pageFormat === 'A4' ? 210 : 215.9;
+    const rawHeight = settings.pageFormat === 'A4' ? 297 :
       settings.pageFormat === 'Letter' ? 279.4 : 355.6;
+    const pageWidth = settings.orientation === 'landscape' ? rawHeight : rawWidth;
+    const pageHeight = settings.orientation === 'landscape' ? rawWidth : rawHeight;
     const innerWidth = pageWidth - settings.margins.left - settings.margins.right;
     const innerHeight = pageHeight - settings.margins.top - settings.margins.bottom;
 
@@ -241,46 +247,39 @@ export const usePdfExport = () => {
         });
       })
       .toPdf().get('pdf').then((pdf) => {
+      if (settings.includeCoverPage) {
+        pdf.insertPage(1);
+        renderPdfCoverPage(pdf, {
+          title: documentTitle,
+          subtitle: settings.coverSubtitle,
+          author: settings.coverAuthor,
+          date: formattedDate,
+          settings,
+        });
+      }
+
+      const pageOffset = settings.includeCoverPage ? 1 : 0;
+      const totalPages = pdf.getNumberOfPages();
       pdfLinks.forEach((link) => {
-        pdf.setPage(link.page);
-        pdf.link(link.left, link.top, link.width, link.height, link.target
-          ? { pageNumber: link.target.page, top: link.target.top }
-          : { url: link.url });
+        const linkPage = link.page + pageOffset;
+        if (linkPage < 1 || linkPage > totalPages) return;
+        pdf.setPage(linkPage);
+        pdf.link(
+          link.left,
+          link.top,
+          link.width,
+          link.height,
+          link.target
+            ? { pageNumber: Math.min(link.target.page + pageOffset, totalPages), top: link.target.top }
+            : { url: link.url }
+        );
       });
 
-      if (settings.includePageNumbers) {
-        const totalPages = pdf.internal.getNumberOfPages();
-        for (let i = 1; i <= totalPages; i++) {
-          pdf.setPage(i);
-          pdf.setFontSize(10);
-          pdf.setTextColor(150, 150, 150);
-          
-          let pageText = '';
-          if (settings.pageNumberStyle === 'total') {
-            pageText = `${i} / ${totalPages}`;
-          } else if (settings.pageNumberStyle === 'accent') {
-            pageText = `— ${i} —`;
-          } else {
-            pageText = `${i}`;
-          }
-          
-          const textWidth = pdf.getTextWidth(pageText);
-          const pageWidth = pdf.internal.pageSize.getWidth();
-          const pageHeight = pdf.internal.pageSize.getHeight();
-          
-          let x = pageWidth - settings.margins.right - textWidth;
-          let y = pageHeight - (settings.margins.bottom / 2);
-          
-          if (settings.pageNumberPosition === 'bottom-center') {
-            x = (pageWidth - textWidth) / 2;
-          } else if (settings.pageNumberPosition === 'top-right') {
-            x = pageWidth - settings.margins.right - textWidth;
-            y = settings.margins.top / 2;
-          }
-          
-          pdf.text(pageText, x, y);
-        }
-      }
+      renderPdfRunningChrome(pdf, {
+        title: documentTitle,
+        date: formattedDate,
+        settings,
+      });
     });
 
     await worker.save();

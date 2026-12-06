@@ -111,4 +111,86 @@ describe('Settings component', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset to Defaults' }));
     expect(onReset).toHaveBeenCalledTimes(1);
   });
+
+  it('renders Cover Page toggle and reveals cover metadata inputs when enabled', () => {
+    const onSettingsChange = vi.fn();
+    const { rerender } = render(
+      <Settings
+        settings={createSettings({ includeCoverPage: false })}
+        onSettingsChange={onSettingsChange}
+        isOpen={true}
+        onToggle={vi.fn()}
+      />
+    );
+
+    const coverToggle = screen.getByLabelText('Cover Page') as HTMLInputElement;
+    expect(coverToggle.checked).toBe(false);
+    expect(screen.queryByLabelText('Cover Subtitle')).not.toBeInTheDocument();
+
+    fireEvent.click(coverToggle);
+    expect(onSettingsChange).toHaveBeenCalledWith(
+      expect.objectContaining({ includeCoverPage: true })
+    );
+
+    rerender(
+      <Settings
+        settings={createSettings({ includeCoverPage: true })}
+        onSettingsChange={onSettingsChange}
+        isOpen={true}
+        onToggle={vi.fn()}
+      />
+    );
+
+    fireEvent.change(screen.getByLabelText('Cover Title'), {
+      target: { value: 'Annual Report' },
+    });
+    expect(onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ coverTitle: 'Annual Report' })
+    );
+
+    fireEvent.change(screen.getByLabelText('Cover Subtitle'), {
+      target: { value: 'Q4 Summary' },
+    });
+    expect(onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ coverSubtitle: 'Q4 Summary' })
+    );
+
+    fireEvent.change(screen.getByLabelText('Cover Author'), {
+      target: { value: 'Ada Lovelace' },
+    });
+    expect(onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ coverAuthor: 'Ada Lovelace' })
+    );
+  });
+
+  it('renders Header Text and Footer Text inputs with template token hints', () => {
+    const onSettingsChange = vi.fn();
+    render(
+      <Settings
+        settings={createSettings()}
+        onSettingsChange={onSettingsChange}
+        isOpen={true}
+        onToggle={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('{{title}}')).toBeInTheDocument();
+    expect(screen.getByText('{{page}}')).toBeInTheDocument();
+    expect(screen.getByText('{{totalPages}}')).toBeInTheDocument();
+    expect(screen.getByText('{{date}}')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Header Text'), {
+      target: { value: '{{title}}' },
+    });
+    expect(onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ headerText: '{{title}}' })
+    );
+
+    fireEvent.change(screen.getByLabelText('Footer Text'), {
+      target: { value: 'Page {{page}} of {{totalPages}}' },
+    });
+    expect(onSettingsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ footerText: 'Page {{page}} of {{totalPages}}' })
+    );
+  });
 });

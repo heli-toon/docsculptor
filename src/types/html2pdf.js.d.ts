@@ -16,14 +16,22 @@ declare module 'html2pdf.js' {
       options: PdfLinkOptions
     ): void;
     setPage(page: number): Html2PdfDocument;
+    insertPage(beforePage: number): Html2PdfDocument;
+    setFont(fontName: string, fontStyle?: string): Html2PdfDocument;
     setFontSize(size: number): Html2PdfDocument;
     setTextColor(
       red: number,
       green: number,
       blue: number
     ): Html2PdfDocument;
+    setDrawColor(red: number, green: number, blue: number): Html2PdfDocument;
+    setFillColor(red: number, green: number, blue: number): Html2PdfDocument;
+    setLineWidth(width: number): Html2PdfDocument;
+    line(x1: number, y1: number, x2: number, y2: number): Html2PdfDocument;
+    rect(x: number, y: number, w: number, h: number, style?: string): Html2PdfDocument;
     getTextWidth(text: string): number;
-    text(text: string, x: number, y: number): Html2PdfDocument;
+    splitTextToSize(text: string, maxWidth: number): string[];
+    text(text: string | string[], x: number, y: number): Html2PdfDocument;
   }
 
   interface Html2PdfOptions {

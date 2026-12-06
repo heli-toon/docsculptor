@@ -29,6 +29,9 @@ export interface PdfSettings {
     includeTableOfContents: boolean;
     tocTitle?: string;
     includeCoverPage: boolean;
+    coverTitle?: string;
+    coverSubtitle?: string;
+    coverAuthor?: string;
     includePageNumbers: boolean;
     pageNumberStyle?: 'simple' | 'total' | 'accent';
     pageNumberPosition?: 'bottom-right' | 'bottom-center' | 'top-right';

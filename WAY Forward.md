@@ -112,15 +112,15 @@ This roadmap breaks down the requested fixes, enhancements, and recommended next
 - `src/components/Settings.tsx` currently renders controls only for `includeTableOfContents` and `includePageNumbers`, and neither `src/hooks/usePdfExport.ts` nor `src/hooks/useTextPdfExport.ts` renders custom headers, footers, or a cover page.
 
 ### Deliverables
-- [ ] **Document Metadata & Token Helper:**
-  - [ ] Create a shared helper (e.g., `src/utils/pdfTokens.ts`) to resolve template variables in `headerText` and `footerText`: `{{title}}`, `{{page}}`, `{{totalPages}}`, and `{{date}}`.
-  - [ ] Optionally extend `PdfSettings` (e.g., `coverSubtitle?: string`, `coverAuthor?: string`) with backward-compatible defaults.
-- [ ] **Settings UI Controls:**
-  - [ ] Add **Cover Page** toggle (and optional subtitle/author inputs when enabled) under **Document Features** in `src/components/Settings.tsx`.
-  - [ ] Add **Header Text** and **Footer Text** inputs with inline token hints (`{{title}}`, `{{page}}`, `{{totalPages}}`, `{{date}}`).
-- [ ] **Export Rendering (Image & Text Modes):**
-  - [ ] Update `exportImageToPdf` in `src/hooks/usePdfExport.ts` to prepend a styled Cover Page when `includeCoverPage` is enabled and render running headers/footers across pages without colliding with `includePageNumbers`.
-  - [ ] Update `exportTextToPdf` in `src/hooks/useTextPdfExport.ts` to render the Cover Page and running headers/footers consistently, respecting `margins` and suppressing running headers/footers on the cover page when appropriate.
+- [x] **Document Metadata & Token Helper:**
+  - [x] Create a shared helper (e.g., `src/utils/pdfTokens.ts`) to resolve template variables in `headerText` and `footerText`: `{{title}}`, `{{page}}`, `{{totalPages}}`, and `{{date}}`.
+  - [x] Optionally extend `PdfSettings` (e.g., `coverSubtitle?: string`, `coverAuthor?: string`) with backward-compatible defaults.
+- [x] **Settings UI Controls:**
+  - [x] Add **Cover Page** toggle (and optional subtitle/author inputs when enabled) under **Document Features** in `src/components/Settings.tsx`.
+  - [x] Add **Header Text** and **Footer Text** inputs with inline token hints (`{{title}}`, `{{page}}`, `{{totalPages}}`, `{{date}}`).
+- [x] **Export Rendering (Image & Text Modes):**
+  - [x] Update `exportImageToPdf` in `src/hooks/usePdfExport.ts` to prepend a styled Cover Page when `includeCoverPage` is enabled and render running headers/footers across pages without colliding with `includePageNumbers`.
+  - [x] Update `exportTextToPdf` in `src/hooks/useTextPdfExport.ts` to render the Cover Page and running headers/footers consistently, respecting `margins` and suppressing running headers/footers on the cover page when appropriate.
 
 ### Acceptance Check
 - [ ] Enable **Cover Page** and set `headerText` to `{{title}}` and `footerText` to `Page {{page}} of {{totalPages}}`.

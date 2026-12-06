@@ -13,6 +13,9 @@ export const DEFAULT_PDF_SETTINGS: PdfSettings = {
   includeTableOfContents: false,
   tocTitle: '',
   includeCoverPage: false,
+  coverTitle: '',
+  coverSubtitle: '',
+  coverAuthor: '',
   includePageNumbers: false,
   headerText: '',
   footerText: '',
@@ -102,6 +105,9 @@ export function mergePdfSettings(raw: unknown): PdfSettings {
     ),
     tocTitle: pickString(raw.tocTitle, DEFAULT_PDF_SETTINGS.tocTitle ?? ''),
     includeCoverPage: pickBoolean(raw.includeCoverPage, DEFAULT_PDF_SETTINGS.includeCoverPage),
+    coverTitle: pickString(raw.coverTitle, DEFAULT_PDF_SETTINGS.coverTitle ?? ''),
+    coverSubtitle: pickString(raw.coverSubtitle, DEFAULT_PDF_SETTINGS.coverSubtitle ?? ''),
+    coverAuthor: pickString(raw.coverAuthor, DEFAULT_PDF_SETTINGS.coverAuthor ?? ''),
     includePageNumbers: pickBoolean(
       raw.includePageNumbers,
       DEFAULT_PDF_SETTINGS.includePageNumbers

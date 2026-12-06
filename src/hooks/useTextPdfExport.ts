@@ -1,6 +1,8 @@
 import jsPDF from 'jspdf';
 import { getPdfFontFamily } from '../constants/fonts';
 import type { PdfSettings } from '../types';
+import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
+import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 export const useTextPdfExport = () => {
@@ -39,6 +41,20 @@ export const useTextPdfExport = () => {
       let yPosition = settings.margins.top;
       const lineHeight = settings.fontSize.body * 0.35;
       const contentBottom = pageHeight - settings.margins.bottom;
+      const documentTitle = resolveDocumentTitle(htmlContent, fileName, settings.coverTitle);
+      const formattedDate = formatPdfDate();
+
+      if (settings.includeCoverPage) {
+        renderPdfCoverPage(pdf, {
+          title: documentTitle,
+          subtitle: settings.coverSubtitle,
+          author: settings.coverAuthor,
+          date: formattedDate,
+          settings,
+        });
+        pdf.addPage();
+        yPosition = settings.margins.top;
+      }
 
       const checkPageBreak = (neededHeight: number) => {
         if (yPosition > settings.margins.top && yPosition + neededHeight > contentBottom) {
@@ -458,38 +474,12 @@ export const useTextPdfExport = () => {
         });
       }
 
-      // Add Page Numbers
-      if (settings.includePageNumbers) {
-        const totalPages = pdf.getNumberOfPages();
-        for (let i = 1; i <= totalPages; i++) {
-          pdf.setPage(i);
-          pdf.setFont(bodyPdfFont, 'normal');
-          pdf.setFontSize(10);
-          pdf.setTextColor(150, 150, 150);
-          
-          let pageText = '';
-          if (settings.pageNumberStyle === 'total') {
-            pageText = `${i} / ${totalPages}`;
-          } else if (settings.pageNumberStyle === 'accent') {
-            pageText = `— ${i} —`;
-          } else {
-            pageText = `${i}`;
-          }
-          
-          const textWidth = pdf.getTextWidth(pageText);
-          let x = pageWidth - settings.margins.right - textWidth;
-          let y = pageHeight - (settings.margins.bottom / 2);
-          
-          if (settings.pageNumberPosition === 'bottom-center') {
-            x = (pageWidth - textWidth) / 2;
-          } else if (settings.pageNumberPosition === 'top-right') {
-            x = pageWidth - settings.margins.right - textWidth;
-            y = settings.margins.top / 2;
-          }
-          
-          pdf.text(pageText, x, y);
-        }
-      }
+      // Add running headers, footers, and page numbers (skipping cover page)
+      renderPdfRunningChrome(pdf, {
+        title: documentTitle,
+        date: formattedDate,
+        settings,
+      });
 
       // Save the PDF
       pdf.save(`${fileName}.pdf`);

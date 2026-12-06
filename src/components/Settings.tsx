@@ -6,6 +6,7 @@ import {
   type FontOption,
 } from '../constants/fonts';
 import { FontSelect } from './FontSelect';
+import { PDF_TEMPLATE_TOKENS } from '../utils/pdfTokens';
 import type { PdfSettings } from '../types';
 
 const MIN_MARGIN_MM = 0;
@@ -179,6 +180,47 @@ export const Settings: React.FC<SettingsProps> = ({
                 )}
               </div>
 
+              {/* Cover Page */}
+              <div className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl space-y-3">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Cover Page</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.includeCoverPage}
+                    onChange={(e) => updateSettings({ includeCoverPage: e.target.checked })}
+                    className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                  />
+                </label>
+                {settings.includeCoverPage && (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      aria-label="Cover Title"
+                      placeholder="Title override (defaults to document title)"
+                      value={settings.coverTitle || ''}
+                      onChange={(e) => updateSettings({ coverTitle: e.target.value })}
+                      className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                    />
+                    <input
+                      type="text"
+                      aria-label="Cover Subtitle"
+                      placeholder="Subtitle (optional)"
+                      value={settings.coverSubtitle || ''}
+                      onChange={(e) => updateSettings({ coverSubtitle: e.target.value })}
+                      className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                    />
+                    <input
+                      type="text"
+                      aria-label="Cover Author"
+                      placeholder="Author (optional)"
+                      value={settings.coverAuthor || ''}
+                      onChange={(e) => updateSettings({ coverAuthor: e.target.value })}
+                      className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                    />
+                  </div>
+                )}
+              </div>
+
               {/* Page Numbers */}
               <div className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl space-y-3">
                 <label className="flex items-center justify-between cursor-pointer">
@@ -216,6 +258,47 @@ export const Settings: React.FC<SettingsProps> = ({
                     </select>
                   </div>
                 )}
+              </div>
+
+              {/* Running Headers & Footers */}
+              <div className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl space-y-3">
+                <div className="space-y-1">
+                  <label htmlFor="pdf-header-text" className="block text-xs font-medium text-gray-700 dark:text-gray-300">
+                    Header Text
+                  </label>
+                  <input
+                    id="pdf-header-text"
+                    type="text"
+                    placeholder="e.g. {{title}}"
+                    value={settings.headerText}
+                    onChange={(e) => updateSettings({ headerText: e.target.value })}
+                    className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="pdf-footer-text" className="block text-xs font-medium text-gray-700 dark:text-gray-300">
+                    Footer Text
+                  </label>
+                  <input
+                    id="pdf-footer-text"
+                    type="text"
+                    placeholder="e.g. Page {{page}} of {{totalPages}}"
+                    value={settings.footerText}
+                    onChange={(e) => updateSettings({ footerText: e.target.value })}
+                    className="w-full p-2 text-xs border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                  />
+                </div>
+                <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-relaxed">
+                  Tokens:{' '}
+                  {PDF_TEMPLATE_TOKENS.map((token, index) => (
+                    <React.Fragment key={token}>
+                      {index > 0 && ', '}
+                      <code className="px-1 py-0.5 rounded bg-gray-200/70 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+                        {token}
+                      </code>
+                    </React.Fragment>
+                  ))}
+                </p>
               </div>
             </div>
           </section>
