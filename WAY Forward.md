@@ -135,13 +135,13 @@ This roadmap breaks down the requested fixes, enhancements, and recommended next
 - `src/App.tsx` only persists a single `docsculptor_draft` entry in `localStorage` when the user presses `Ctrl+S`.
 
 ### Deliverables
-- [ ] **Live Auto-Preview & Editor Synchronization:**
-  - [ ] Add a **Live Preview** toggle (debounced ~250–300ms) in `src/components/PasteInput.tsx` so edits update `Preview.tsx` automatically without clicking **Preview** each time.
-  - [ ] Synchronize uploaded file content into the editor pane so users can inspect and edit uploaded `.md` or `.html` files directly.
-  - [ ] Add a compact Markdown formatting toolbar (Bold, Italic, Heading, Code Block, Link, Table, Horizontal Rule) and live document stats (word count, character count, estimated reading time).
-- [ ] **Auto-Save Drafts & Recent Documents History:**
-  - [ ] Automatically save the active document to `localStorage` (`docsculptor_draft`) on a debounced interval while preserving manual `Ctrl+S` feedback.
-  - [ ] Maintain a **Recent Documents** list (e.g., last 8–10 documents in `localStorage` with a safe size cap, title, type, and timestamp) accessible from a quick switcher in `Toolbar.tsx` or `FileUpload.tsx` with restore and remove actions.
+- [x] **Live Auto-Preview & Editor Synchronization:**
+  - [x] Add a **Live Preview** toggle (debounced ~250–300ms) in `src/components/PasteInput.tsx` so edits update `Preview.tsx` automatically without clicking **Preview** each time.
+  - [x] Synchronize uploaded file content into the editor pane so users can inspect and edit uploaded `.md` or `.html` files directly.
+  - [x] Add a compact Markdown formatting toolbar (Bold, Italic, Heading, Code Block, Link, Table, Horizontal Rule) and live document stats (word count, character count, estimated reading time).
+- [x] **Auto-Save Drafts & Recent Documents History:**
+  - [x] Automatically save the active document to `localStorage` (`docsculptor_draft`) on a debounced interval while preserving manual `Ctrl+S` feedback.
+  - [x] Maintain a **Recent Documents** list (e.g., last 8–10 documents in `localStorage` with a safe size cap, title, type, and timestamp) accessible from a quick switcher in `Toolbar.tsx` or `FileUpload.tsx` with restore and remove actions.
 
 ### Acceptance Check
 - [ ] Upload a `.md` file, edit a heading in the editor with Live Preview enabled, and verify `Preview.tsx` updates smoothly without re-uploading.

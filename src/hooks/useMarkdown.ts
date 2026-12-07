@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
@@ -19,13 +19,24 @@ import { sanitizeHtml } from '../utils/sanitizeHtml';
 export const useMarkdown = () => {
   const [processedHtml, setProcessedHtml] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const requestIdRef = useRef(0);
 
   const processMarkdown = useCallback(async (content: string, type: 'markdown' | 'html', settings?: PdfSettings) => {
+    const requestId = ++requestIdRef.current;
     setIsProcessing(true);
-    
+
     try {
+      if (!content.trim()) {
+        if (requestId === requestIdRef.current) {
+          setProcessedHtml('');
+        }
+        return;
+      }
+
       if (type === 'html') {
-        setProcessedHtml(sanitizeHtml(content));
+        if (requestId === requestIdRef.current) {
+          setProcessedHtml(sanitizeHtml(content));
+        }
         return;
       }
 
@@ -54,16 +65,24 @@ export const useMarkdown = () => {
 
       const file = new VFile(markdownContent);
       const result = await processor.process(file);
-      setProcessedHtml(sanitizeHtml(result.toString()));
+      if (requestId === requestIdRef.current) {
+        setProcessedHtml(sanitizeHtml(result.toString()));
+      }
     } catch (error) {
       console.error('Error processing markdown:', error);
-      setProcessedHtml('<p class="text-red-500">Error processing content</p>');
+      if (requestId === requestIdRef.current) {
+        setProcessedHtml('<p class="text-red-500">Error processing content</p>');
+      }
     } finally {
-      setIsProcessing(false);
+      if (requestId === requestIdRef.current) {
+        setIsProcessing(false);
+      }
     }
   }, []);
 
   const clearProcessedHtml = useCallback(() => {
+    requestIdRef.current++;
+    setIsProcessing(false);
     setProcessedHtml('');
   }, []);
 

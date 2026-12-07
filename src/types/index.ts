@@ -5,6 +5,16 @@ export interface MarkdownFile {
     size: number;
     lastModified: number;
 }
+
+export interface RecentDocument {
+    id: string;
+    name: string;
+    content: string;
+    type: 'markdown' | 'html';
+    size: number;
+    lastModified: number;
+    savedAt: number;
+}
   
 export interface PdfSettings {
     pageFormat: 'A4' | 'Letter' | 'Legal';

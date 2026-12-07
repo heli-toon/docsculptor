@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ThemeToggle } from './ThemeToggle';
-import type { MarkdownFile } from '../types';
+import { RecentDocumentsMenu } from './RecentDocumentsMenu';
+import type { MarkdownFile, RecentDocument } from '../types';
 
 interface ToolbarProps {
   currentFile: MarkdownFile | null;
@@ -11,6 +12,11 @@ interface ToolbarProps {
   exportProgress: number;
   settingsOpen: boolean;
   canExport: boolean; // NEW: allow export when preview exists
+  recentDocuments?: RecentDocument[];
+  activeRecentId?: string | null;
+  onRestoreRecent?: (doc: RecentDocument) => void;
+  onRemoveRecent?: (id: string) => void;
+  onClearRecent?: () => void;
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -21,7 +27,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   isExporting,
   exportProgress,
   settingsOpen,
-  canExport
+  canExport,
+  recentDocuments,
+  activeRecentId,
+  onRestoreRecent,
+  onRemoveRecent,
+  onClearRecent,
 }) => {
   const [editing, setEditing] = useState<{ fileKey: string; value: string } | null>(null);
 
@@ -51,7 +62,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       data-print-hide
       className="flex items-center justify-between p-4 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700"
     >
-      <div className="flex items-center space-x-4 min-w-0">
+      <div className="flex items-center gap-4 min-w-0">
         <div className="flex items-center space-x-2 shrink-0">
           <img
             src="/logo.png"
@@ -103,7 +114,17 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         )}
       </div>
 
-      <div className="flex items-center space-x-3 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {recentDocuments && onRestoreRecent && onRemoveRecent && onClearRecent && (
+          <RecentDocumentsMenu
+            documents={recentDocuments}
+            activeDocumentId={activeRecentId}
+            onRestore={onRestoreRecent}
+            onRemove={onRemoveRecent}
+            onClearAll={onClearRecent}
+          />
+        )}
+
         <button
           onClick={onSettingsToggle}
           data-settings-trigger
@@ -120,8 +141,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button
           onClick={onExport}
           disabled={!canExport || isExporting}
+          aria-label="Export PDF"
           className={`
-            px-4 py-2 rounded-lg font-medium transition-all duration-200 flex items-center space-x-2 cursor-pointer
+            px-3 sm:px-4 py-2 rounded-lg font-medium transition-all duration-200 flex items-center gap-2 cursor-pointer
             ${canExport && !isExporting
               ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg transform hover:scale-105'
               : 'bg-gray-300 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'

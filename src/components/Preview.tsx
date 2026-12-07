@@ -206,7 +206,7 @@ export const Preview: React.FC<PreviewProps> = ({
     window.print();
   };
 
-  if (isProcessing) {
+  if (isProcessing && !content) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="flex items-center space-x-3">
@@ -236,6 +236,13 @@ export const Preview: React.FC<PreviewProps> = ({
         data-print-hide
         className="sticky top-0 z-10 flex items-center justify-end gap-2 px-4 py-2.5 bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700"
       >
+        {isProcessing && (
+          <span className="mr-auto inline-flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400">
+            <span className="animate-spin rounded-full h-3 w-3 border-2 border-blue-500 border-t-transparent" />
+            <span>Updating…</span>
+          </span>
+        )}
+
         <button
           type="button"
           onClick={handleCopyHtml}
