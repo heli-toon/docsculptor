@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import { getPdfFontFamily } from '../constants/fonts';
 import type { PdfSettings } from '../types';
+import { isPageBreakElement } from '../utils/pageBreak';
 import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
@@ -179,6 +180,15 @@ export const useTextPdfExport = () => {
             element.classList.contains('katex-display') ||
             element.classList.contains('katex-html') ||
             element.closest('.katex')) {
+          return;
+        }
+
+        // Honor explicit manual page breaks
+        if (isPageBreakElement(element)) {
+          if (yPosition > settings.margins.top) {
+            pdf.addPage();
+            yPosition = settings.margins.top;
+          }
           return;
         }
 

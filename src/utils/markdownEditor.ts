@@ -5,7 +5,8 @@ export type MarkdownFormatAction =
   | 'codeBlock'
   | 'link'
   | 'table'
-  | 'hr';
+  | 'hr'
+  | 'pageBreak';
 
 export interface FormatResult {
   nextValue: string;
@@ -192,6 +193,9 @@ export function applyMarkdownFormat(
 
     case 'hr':
       return insertBlockSnippet(value, start, end, '---');
+
+    case 'pageBreak':
+      return insertBlockSnippet(value, start, end, '<!-- pagebreak -->');
   }
 }
 

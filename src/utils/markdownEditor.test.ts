@@ -49,6 +49,9 @@ describe('markdownEditor helpers', () => {
 
       const hr = applyMarkdownFormat('Above', 5, 5, 'hr');
       expect(hr.nextValue).toBe('Above\n\n---');
+
+      const pageBreak = applyMarkdownFormat('Section 1', 9, 9, 'pageBreak');
+      expect(pageBreak.nextValue).toBe('Section 1\n\n<!-- pagebreak -->');
     });
   });
 

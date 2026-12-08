@@ -122,4 +122,31 @@ describe('App Phase 7 Live Studio workflows', () => {
     });
     expect(loadDraft()?.content).toBe('# Quick Draft\n\nNotes');
   });
+
+  it('applies Academic Paper preset across Preview and renders <!-- pagebreak --> markers', async () => {
+    const { container } = render(<App />);
+
+    const editor = screen.getByLabelText('Document editor') as HTMLTextAreaElement;
+    fireEvent.change(editor, {
+      target: {
+        value: '# Chapter 1\n\nIntro text.\n\n<!-- pagebreak -->\n\n# Chapter 2\n\nNext page.',
+      },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('separator', { name: 'Page break' })).toBeInTheDocument();
+    });
+
+    // Open Settings and apply Academic Paper preset
+    fireEvent.click(screen.getByTitle('Export Settings'));
+    fireEvent.click(screen.getByRole('button', { name: /Academic Paper/i }));
+
+    await waitFor(() => {
+      const styleTag = container.querySelector('.preview-content')?.parentElement?.querySelector('style')
+        ?? container.querySelector('style');
+      expect(styleTag?.textContent).toContain('font-family: "Times New Roman", Times, serif;');
+      expect(styleTag?.textContent).toContain('font-family: "Merriweather", Georgia, serif;');
+      expect(styleTag?.textContent).toContain('font-size: 12px;');
+    });
+  });
 });

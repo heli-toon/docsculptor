@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import html2pdf from 'html2pdf.js';
 import { useTextPdfExport } from './useTextPdfExport';
+import { getPageDimensionsMm } from '../constants/pageDimensions';
 import type { PdfSettings } from '../types';
+import { PAGE_BREAK_CLASS } from '../utils/pageBreak';
 import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
@@ -76,6 +78,19 @@ export const usePdfExport = () => {
       (hr as HTMLElement).style.marginBottom = '2em';
       (hr as HTMLElement).style.borderTop = '2px solid #d1d5db';
       (hr as HTMLElement).style.pageBreakInside = 'avoid';
+    });
+
+    // Style explicit page-break markers so html2pdf starts a fresh page cleanly
+    const pageBreakElements = element.querySelectorAll(`.${PAGE_BREAK_CLASS}`);
+    pageBreakElements.forEach((pb) => {
+      const htmlEl = pb as HTMLElement;
+      htmlEl.style.display = 'block';
+      htmlEl.style.height = '0';
+      htmlEl.style.margin = '0';
+      htmlEl.style.padding = '0';
+      htmlEl.style.border = 'none';
+      htmlEl.style.pageBreakBefore = 'always';
+      htmlEl.style.breakBefore = 'page';
     });
 
     // Add proper table styling with borders
@@ -174,7 +189,10 @@ export const usePdfExport = () => {
         format: settings.pageFormat.toLowerCase(),
         orientation: settings.orientation
       },
-      pagebreak: { mode: ['avoid-all'] },
+      pagebreak: {
+        mode: ['avoid-all', 'css', 'legacy'],
+        before: `.${PAGE_BREAK_CLASS}`,
+      },
       enableLinks: false
     };
 
@@ -199,11 +217,10 @@ export const usePdfExport = () => {
     const formattedDate = formatPdfDate();
 
     const pdfLinks: PdfLink[] = [];
-    const rawWidth = settings.pageFormat === 'A4' ? 210 : 215.9;
-    const rawHeight = settings.pageFormat === 'A4' ? 297 :
-      settings.pageFormat === 'Letter' ? 279.4 : 355.6;
-    const pageWidth = settings.orientation === 'landscape' ? rawHeight : rawWidth;
-    const pageHeight = settings.orientation === 'landscape' ? rawWidth : rawHeight;
+    const { width: pageWidth, height: pageHeight } = getPageDimensionsMm(
+      settings.pageFormat,
+      settings.orientation
+    );
     const innerWidth = pageWidth - settings.margins.left - settings.margins.right;
     const innerHeight = pageHeight - settings.margins.top - settings.margins.bottom;
 

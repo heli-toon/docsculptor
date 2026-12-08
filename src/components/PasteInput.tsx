@@ -36,6 +36,7 @@ const FORMAT_ACTIONS: ToolbarAction[] = [
   { action: 'link', label: 'Link', icon: 'bi-link-45deg' },
   { action: 'table', label: 'Table', icon: 'bi-table' },
   { action: 'hr', label: 'Horizontal Rule', icon: 'bi-hr' },
+  { action: 'pageBreak', label: 'Page Break', icon: 'bi-file-earmark-break' },
 ];
 
 export const PasteInput: React.FC<PasteInputProps> = ({

@@ -193,4 +193,63 @@ describe('Settings component', () => {
       expect.objectContaining({ footerText: 'Page {{page}} of {{totalPages}}' })
     );
   });
+
+  it('applies built-in presets and supports saving and deleting custom presets', () => {
+    const onSettingsChange = vi.fn();
+    const onNotify = vi.fn();
+
+    const { unmount } = render(
+      <Settings
+        settings={createSettings()}
+        onSettingsChange={onSettingsChange}
+        onNotify={onNotify}
+        isOpen={true}
+        onToggle={vi.fn()}
+      />
+    );
+
+    // Apply Academic Paper preset
+    fireEvent.click(screen.getByRole('button', { name: /Academic Paper/i }));
+    expect(onSettingsChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pageFormat: 'Letter',
+        margins: { top: 25, right: 25, bottom: 25, left: 25 },
+        fonts: expect.objectContaining({
+          body: '"Times New Roman", Times, serif',
+          headings: '"Merriweather", Georgia, serif',
+        }),
+        fontSize: expect.objectContaining({ body: 12, headings: 22 }),
+      })
+    );
+
+    // Save a custom preset
+    const nameInput = screen.getByLabelText('Custom preset name');
+    fireEvent.change(nameInput, { target: { value: 'My Studio Spec' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('button', { name: /^My Studio Spec/i })).toBeInTheDocument();
+    expect(onNotify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: 'success',
+        title: 'Saved preset "My Studio Spec"',
+      })
+    );
+
+    // Custom preset persists across remount
+    unmount();
+    render(
+      <Settings
+        settings={createSettings({ pageFormat: 'Legal' })}
+        onSettingsChange={onSettingsChange}
+        onNotify={onNotify}
+        isOpen={true}
+        onToggle={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('button', { name: /^My Studio Spec/i })).toBeInTheDocument();
+
+    // Delete custom preset
+    fireEvent.click(screen.getByRole('button', { name: 'Delete preset My Studio Spec' }));
+    expect(screen.queryByRole('button', { name: /^My Studio Spec/i })).not.toBeInTheDocument();
+  });
 });

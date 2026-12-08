@@ -14,7 +14,50 @@ import rehypeStringify from 'rehype-stringify';
 import rehypeHighlight from 'rehype-highlight';
 import { VFile } from 'vfile';
 import type { PdfSettings } from '../types';
+import { remarkPageBreak, replaceHtmlPageBreaks } from '../utils/pageBreak';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
+
+export async function renderDocumentToHtml(
+  content: string,
+  type: 'markdown' | 'html',
+  settings?: PdfSettings
+): Promise<string> {
+  if (!content.trim()) {
+    return '';
+  }
+
+  if (type === 'html') {
+    return sanitizeHtml(replaceHtmlPageBreaks(content));
+  }
+
+  let markdownContent = content;
+  if (settings?.includeTableOfContents) {
+    const tocTitle = settings.tocTitle || 'Table of Contents';
+    // Ensure there's a TOC heading for remark-toc to hook into
+    if (!content.toLowerCase().includes(`## ${tocTitle.toLowerCase()}`)) {
+      markdownContent = `## ${tocTitle}\n\n${content}`;
+    }
+  }
+
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkBreaks)
+    .use(remarkPageBreak)
+    .use(remarkEmoji)
+    .use(remarkMath)
+    .use(remarkToc, { heading: settings?.tocTitle || 'Table of Contents', tight: true })
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(rehypeRaw)
+    .use(rehypeSlug)
+    .use(rehypeKatex)
+    .use(rehypeHighlight)
+    .use(rehypeStringify);
+
+  const file = new VFile(markdownContent);
+  const result = await processor.process(file);
+  return sanitizeHtml(result.toString());
+}
 
 export const useMarkdown = () => {
   const [processedHtml, setProcessedHtml] = useState<string>('');
@@ -26,47 +69,9 @@ export const useMarkdown = () => {
     setIsProcessing(true);
 
     try {
-      if (!content.trim()) {
-        if (requestId === requestIdRef.current) {
-          setProcessedHtml('');
-        }
-        return;
-      }
-
-      if (type === 'html') {
-        if (requestId === requestIdRef.current) {
-          setProcessedHtml(sanitizeHtml(content));
-        }
-        return;
-      }
-
-      let markdownContent = content;
-      if (settings?.includeTableOfContents) {
-        const tocTitle = settings.tocTitle || 'Table of Contents';
-        // Ensure there's a TOC heading for remark-toc to hook into
-        if (!content.toLowerCase().includes(`## ${tocTitle.toLowerCase()}`)) {
-          markdownContent = `## ${tocTitle}\n\n${content}`;
-        }
-      }
-
-      const processor = unified()
-        .use(remarkParse)
-        .use(remarkGfm)
-        .use(remarkBreaks)
-        .use(remarkEmoji)
-        .use(remarkMath)
-        .use(remarkToc, { heading: settings?.tocTitle || 'Table of Contents', tight: true })
-        .use(remarkRehype, { allowDangerousHtml: true })
-        .use(rehypeRaw)
-        .use(rehypeSlug)
-        .use(rehypeKatex)
-        .use(rehypeHighlight)
-        .use(rehypeStringify);
-
-      const file = new VFile(markdownContent);
-      const result = await processor.process(file);
+      const html = await renderDocumentToHtml(content, type, settings);
       if (requestId === requestIdRef.current) {
-        setProcessedHtml(sanitizeHtml(result.toString()));
+        setProcessedHtml(html);
       }
     } catch (error) {
       console.error('Error processing markdown:', error);

@@ -202,6 +202,28 @@
     background: #ffffff !important;
   }
 
+  .print-page-sheet {
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+
+  .preview-content .docsculptor-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
+    border: 0 !important;
+    margin: 0 !important;
+    height: 0 !important;
+  }
+
+  .preview-content .docsculptor-page-break::after {
+    display: none !important;
+  }
+
   .preview-content {
     padding: 0 !important;
     color: #111827 !important;

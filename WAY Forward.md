@@ -156,14 +156,14 @@ This roadmap breaks down the requested fixes, enhancements, and recommended next
 - `src/components/Preview.tsx` displays a continuous scrollable container with no visual representation of `A4` / `Letter` / `Legal` page boundaries or explicit page-break directives.
 
 ### Deliverables
-- [ ] **Document Styling Presets & Custom Templates:**
-  - [ ] Create a preset registry (e.g., `src/constants/presets.ts`) with curated presets (*Technical Spec*, *Academic Paper*, *Minimalist Brief*, *Resume*) that apply coordinated font families, sizes, margins, and TOC defaults to `PdfSettings`.
-  - [ ] Allow saving and deleting custom user presets in `localStorage` from `src/components/Settings.tsx`.
-- [ ] **Print Layout View in Preview:**
-  - [ ] Add an optional **Page View** toggle in `src/components/Preview.tsx` that renders the preview inside scaled `A4` / `Letter` / `Legal` page-width frames reflecting `orientation` and `margins`.
-- [ ] **Explicit Manual Page Break Support:**
-  - [ ] Support `<!-- pagebreak -->` (and/or `\newpage`) in `src/hooks/useMarkdown.ts`, transforming it into a safe page-break marker permitted by `src/utils/sanitizeHtml.ts`.
-  - [ ] Render a clear visual page-break divider in `Preview.tsx` and honor page-break markers in both `usePdfExport.ts` (Image Mode) and `useTextPdfExport.ts` (Text Mode).
+- [x] **Document Styling Presets & Custom Templates:**
+  - [x] Create a preset registry (e.g., `src/constants/presets.ts`) with curated presets (*Technical Spec*, *Academic Paper*, *Minimalist Brief*, *Resume*) that apply coordinated font families, sizes, margins, and TOC defaults to `PdfSettings`.
+  - [x] Allow saving and deleting custom user presets in `localStorage` from `src/components/Settings.tsx`.
+- [x] **Print Layout View in Preview:**
+  - [x] Add an optional **Page View** toggle in `src/components/Preview.tsx` that renders the preview inside scaled `A4` / `Letter` / `Legal` page-width frames reflecting `orientation` and `margins`.
+- [x] **Explicit Manual Page Break Support:**
+  - [x] Support `<!-- pagebreak -->` (and/or `\newpage`) in `src/hooks/useMarkdown.ts`, transforming it into a safe page-break marker permitted by `src/utils/sanitizeHtml.ts`.
+  - [x] Render a clear visual page-break divider in `Preview.tsx` and honor page-break markers in both `usePdfExport.ts` (Image Mode) and `useTextPdfExport.ts` (Text Mode).
 
 ### Acceptance Check
 - [ ] Apply the *Academic Paper* preset in `Settings.tsx` and verify fonts, sizes, and margins update across Preview and PDF export.

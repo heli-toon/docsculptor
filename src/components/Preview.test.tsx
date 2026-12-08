@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PDF_SETTINGS } from '../utils/settingsStorage';
 import { Preview } from './Preview';
@@ -68,5 +68,60 @@ describe('Preview component', () => {
     );
 
     expect(screen.getByText('Preview will appear here')).toBeInTheDocument();
+  });
+
+  it('toggles Page View frame reflecting pageFormat, orientation, and margins', () => {
+    const { rerender } = render(
+      <Preview
+        content="<h1>Title</h1><div class='docsculptor-page-break' role='separator' aria-label='Page break'></div><p>Page 2</p>"
+        isProcessing={false}
+        settings={{
+          ...DEFAULT_PDF_SETTINGS,
+          pageFormat: 'Letter',
+          orientation: 'landscape',
+          margins: { top: 25, right: 20, bottom: 25, left: 20 },
+        }}
+      />
+    );
+
+    const toggleButton = screen.getByRole('button', { name: 'Page View' });
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('preview-page-frame')).not.toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'Page break' })).toBeInTheDocument();
+
+    fireEvent.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'true');
+
+    const frame = screen.getByTestId('preview-page-frame');
+    expect(frame).toBeInTheDocument();
+    expect(frame.style.paddingTop).toBe('25mm');
+    expect(frame.style.paddingRight).toBe('20mm');
+    expect(frame.style.paddingBottom).toBe('25mm');
+    expect(frame.style.paddingLeft).toBe('20mm');
+    expect(screen.getByTestId('page-view-badge')).toHaveTextContent(
+      'Letter · Landscape (279.4 × 215.9 mm) · Margins 25/20/25/20 mm'
+    );
+
+    rerender(
+      <Preview
+        content="<h1>Title</h1>"
+        isProcessing={false}
+        settings={{
+          ...DEFAULT_PDF_SETTINGS,
+          pageFormat: 'A4',
+          orientation: 'portrait',
+          margins: { top: 12, right: 14, bottom: 12, left: 14 },
+        }}
+      />
+    );
+
+    const updatedFrame = screen.getByTestId('preview-page-frame');
+    expect(updatedFrame.style.paddingTop).toBe('12mm');
+    expect(updatedFrame.style.paddingRight).toBe('14mm');
+    expect(updatedFrame.style.paddingBottom).toBe('12mm');
+    expect(updatedFrame.style.paddingLeft).toBe('14mm');
+    expect(screen.getByTestId('page-view-badge')).toHaveTextContent(
+      'A4 · Portrait (210 × 297 mm) · Margins 12/14/12/14 mm'
+    );
   });
 });

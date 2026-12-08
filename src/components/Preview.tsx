@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MM_TO_PX, getPageDimensionsMm } from '../constants/pageDimensions';
 import type { PdfSettings } from '../types';
 import type { ShowToastOptions } from '../hooks/useToast';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
@@ -19,7 +20,51 @@ export const Preview: React.FC<PreviewProps> = ({
   settings,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [pageView, setPageView] = useState(false);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [sheetHeight, setSheetHeight] = useState(0);
   const copyTimerRef = useRef<number | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+
+  const pageDimensionsMm = useMemo(
+    () => getPageDimensionsMm(settings.pageFormat, settings.orientation),
+    [settings.pageFormat, settings.orientation]
+  );
+  const pageWidthPx = Math.round(pageDimensionsMm.width * MM_TO_PX);
+  const pageMinHeightPx = Math.round(pageDimensionsMm.height * MM_TO_PX);
+
+  useEffect(() => {
+    if (!pageView) return;
+
+    const updateMeasurements = () => {
+      if (viewportRef.current) {
+        setContainerWidth(viewportRef.current.clientWidth);
+      }
+      if (sheetRef.current) {
+        setSheetHeight(sheetRef.current.scrollHeight);
+      }
+    };
+
+    updateMeasurements();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateMeasurements);
+      return () => window.removeEventListener('resize', updateMeasurements);
+    }
+
+    const observer = new ResizeObserver(updateMeasurements);
+    if (viewportRef.current) observer.observe(viewportRef.current);
+    if (sheetRef.current) observer.observe(sheetRef.current);
+
+    return () => observer.disconnect();
+  }, [pageView, content, settings]);
+
+  const pageScale = useMemo(() => {
+    if (!pageView || containerWidth <= 0) return 1;
+    const availableWidth = Math.max(200, containerWidth - 48);
+    return Math.min(1, availableWidth / pageWidthPx);
+  }, [pageView, containerWidth, pageWidthPx]);
 
   useEffect(() => {
     return () => {
@@ -109,6 +154,40 @@ export const Preview: React.FC<PreviewProps> = ({
       }
       .dark .preview-content hr {
         border-top-color: #4b5563;
+      }
+
+      .preview-content .docsculptor-page-break {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 2.25em 0;
+        border-top: 2px dashed #9ca3af;
+        height: 0;
+        overflow: visible;
+      }
+      .preview-content .docsculptor-page-break::after {
+        content: 'Page Break';
+        position: relative;
+        top: -1px;
+        padding: 2px 10px;
+        font-family: system-ui, sans-serif;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #4b5563;
+        background: #f3f4f6;
+        border: 1px solid #d1d5db;
+        border-radius: 9999px;
+      }
+      .dark .preview-content .docsculptor-page-break {
+        border-top-color: #6b7280;
+      }
+      .dark .preview-content .docsculptor-page-break::after {
+        color: #d1d5db;
+        background: #374151;
+        border-color: #4b5563;
       }
       
       .preview-content code, .preview-content pre {
@@ -227,8 +306,22 @@ export const Preview: React.FC<PreviewProps> = ({
     );
   }
 
+  const previewProseClassName = `preview-content prose prose-lg dark:prose-invert max-w-none ${
+    pageView ? 'p-0' : 'p-8 lg:p-12'
+  }
+                   prose-headings:text-gray-900 dark:prose-headings:text-gray-100
+                   prose-p:text-gray-700 dark:prose-p:text-gray-300
+                   prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
+                   prose-code:text-blue-600 dark:prose-code:text-blue-400 prose-code:bg-blue-50 dark:prose-code:bg-blue-900/30 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
+                   prose-pre:bg-gray-50 dark:prose-pre:bg-gray-900/50 prose-pre:border prose-pre:border-gray-200 dark:prose-pre:border-gray-800 prose-pre:rounded-xl
+                   prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:bg-blue-50/50 dark:prose-blockquote:bg-blue-900/10 prose-blockquote:py-1 prose-blockquote:rounded-r-lg
+                   prose-img:rounded-xl prose-img:shadow-lg`;
+
+  const scaledHeightPx = Math.round(Math.max(pageMinHeightPx, sheetHeight) * pageScale);
+  const scaledWidthPx = Math.round(pageWidthPx * pageScale);
+
   return (
-    <div className="h-full overflow-auto relative scroll-smooth print-expand">
+    <div ref={viewportRef} className="h-full overflow-auto relative scroll-smooth print-expand">
       <style>{dynamicStyles}</style>
 
       {/* Preview quick actions bar */}
@@ -242,6 +335,21 @@ export const Preview: React.FC<PreviewProps> = ({
             <span>Updating…</span>
           </span>
         )}
+
+        <button
+          type="button"
+          onClick={() => setPageView((prev) => !prev)}
+          aria-pressed={pageView}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+            pageView
+              ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+              : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'
+          }`}
+          title="Toggle scaled page layout view"
+        >
+          <i className="bi bi-file-earmark-text" aria-hidden="true" />
+          <span>Page View</span>
+        </button>
 
         <button
           type="button"
@@ -279,17 +387,51 @@ export const Preview: React.FC<PreviewProps> = ({
         )}
       </div>
 
-      <div
-        className="preview-content prose prose-lg dark:prose-invert max-w-none p-8 lg:p-12
-                   prose-headings:text-gray-900 dark:prose-headings:text-gray-100
-                   prose-p:text-gray-700 dark:prose-p:text-gray-300
-                   prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
-                   prose-code:text-blue-600 dark:prose-code:text-blue-400 prose-code:bg-blue-50 dark:prose-code:bg-blue-900/30 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
-                   prose-pre:bg-gray-50 dark:prose-pre:bg-gray-900/50 prose-pre:border prose-pre:border-gray-200 dark:prose-pre:border-gray-800 prose-pre:rounded-xl
-                   prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:bg-blue-50/50 dark:prose-blockquote:bg-blue-900/10 prose-blockquote:py-1 prose-blockquote:rounded-r-lg
-                   prose-img:rounded-xl prose-img:shadow-lg"
-        dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
-      />
+      {pageView ? (
+        <div className="min-h-full bg-gray-100 dark:bg-gray-900/70 p-4 sm:p-6 flex flex-col items-center gap-3 print-expand print-surface">
+          <div
+            data-print-hide
+            data-testid="page-view-badge"
+            className="text-[11px] font-medium text-gray-600 dark:text-gray-300 bg-white/90 dark:bg-gray-800/90 border border-gray-200 dark:border-gray-700 rounded-full px-3 py-1 shadow-xs"
+          >
+            {settings.pageFormat} · {settings.orientation === 'portrait' ? 'Portrait' : 'Landscape'} (
+            {pageDimensionsMm.width} × {pageDimensionsMm.height} mm) · Margins {settings.margins.top}/
+            {settings.margins.right}/{settings.margins.bottom}/{settings.margins.left} mm
+            {pageScale < 1 ? ` · ${Math.round(pageScale * 100)}%` : ''}
+          </div>
+
+          <div
+            className="relative print-surface"
+            style={{
+              width: `${scaledWidthPx}px`,
+              minHeight: `${scaledHeightPx}px`,
+            }}
+          >
+            <div
+              ref={sheetRef}
+              data-testid="preview-page-frame"
+              className="print-page-sheet bg-white dark:bg-gray-800 shadow-lg ring-1 ring-gray-200 dark:ring-gray-700 rounded-xs box-border"
+              style={{
+                width: `${pageWidthPx}px`,
+                minHeight: `${pageMinHeightPx}px`,
+                padding: `${settings.margins.top}mm ${settings.margins.right}mm ${settings.margins.bottom}mm ${settings.margins.left}mm`,
+                transform: pageScale < 1 ? `scale(${pageScale})` : undefined,
+                transformOrigin: 'top left',
+              }}
+            >
+              <div
+                className={previewProseClassName}
+                dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={previewProseClassName}
+          dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+        />
+      )}
     </div>
   );
 };

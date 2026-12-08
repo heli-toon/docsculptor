@@ -505,6 +505,7 @@ function App() {
           settings={settings}
           onSettingsChange={setSettings}
           onReset={handleResetSettings}
+          onNotify={showToast}
           isOpen={settingsOpen}
           onToggle={handleSettingsToggle}
         />

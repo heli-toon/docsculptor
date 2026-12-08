@@ -1,10 +1,23 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BODY_FONT_OPTIONS,
   CODE_FONT_OPTIONS,
   HEADING_FONT_OPTIONS,
   type FontOption,
 } from '../constants/fonts';
+import { getPageDimensionsMm } from '../constants/pageDimensions';
+import {
+  BUILT_IN_PRESETS,
+  applyPresetToSettings,
+  findMatchingPresetId,
+  type DocumentPreset,
+} from '../constants/presets';
+import type { ShowToastOptions } from '../hooks/useToast';
+import {
+  deleteCustomPreset,
+  loadCustomPresets,
+  saveCustomPreset,
+} from '../utils/presetStorage';
 import { FontSelect } from './FontSelect';
 import { PDF_TEMPLATE_TOKENS } from '../utils/pdfTokens';
 import type { PdfSettings } from '../types';
@@ -12,12 +25,6 @@ import type { PdfSettings } from '../types';
 const MIN_MARGIN_MM = 0;
 const MAX_MARGIN_MM = 50;
 const MIN_CONTENT_SIZE_MM = 20;
-
-const PAGE_SIZES_MM = {
-  A4: { width: 210, height: 297 },
-  Letter: { width: 215.9, height: 279.4 },
-  Legal: { width: 215.9, height: 355.6 },
-} as const;
 
 type MarginSide = keyof PdfSettings['margins'];
 type FontTarget = keyof PdfSettings['fonts'];
@@ -71,6 +78,7 @@ interface SettingsProps {
   settings: PdfSettings;
   onSettingsChange: (settings: PdfSettings) => void;
   onReset?: () => void;
+  onNotify?: (options: ShowToastOptions) => void;
   isOpen: boolean;
   onToggle: () => void;
 }
@@ -79,10 +87,63 @@ export const Settings: React.FC<SettingsProps> = ({
   settings,
   onSettingsChange,
   onReset,
+  onNotify,
   isOpen,
   onToggle
 }) => {
   const [marginError, setMarginError] = useState<string | null>(null);
+  const [customPresets, setCustomPresets] = useState<DocumentPreset[]>(() => loadCustomPresets());
+  const [customPresetName, setCustomPresetName] = useState('');
+
+  const allPresets = useMemo(
+    () => [...BUILT_IN_PRESETS, ...customPresets],
+    [customPresets]
+  );
+
+  const activePresetId = useMemo(
+    () => findMatchingPresetId(settings, allPresets),
+    [settings, allPresets]
+  );
+
+  const handleApplyPreset = (preset: DocumentPreset) => {
+    setMarginError(null);
+    onSettingsChange(applyPresetToSettings(settings, preset));
+    onNotify?.({
+      variant: 'info',
+      title: `Applied "${preset.name}" preset`,
+    });
+  };
+
+  const handleSaveCustomPreset = (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = customPresetName.trim();
+    if (!trimmed) return;
+
+    const { presets, savedPreset } = saveCustomPreset(trimmed, settings);
+    setCustomPresets(presets);
+    if (savedPreset) {
+      setCustomPresetName('');
+      onNotify?.({
+        variant: 'success',
+        title: `Saved preset "${savedPreset.name}"`,
+      });
+    } else {
+      onNotify?.({
+        variant: 'error',
+        title: 'Could not save preset',
+        description: 'Browser local storage is unavailable or full.',
+      });
+    }
+  };
+
+  const handleDeleteCustomPreset = (preset: DocumentPreset) => {
+    const next = deleteCustomPreset(preset.id);
+    setCustomPresets(next);
+    onNotify?.({
+      variant: 'info',
+      title: `Deleted preset "${preset.name}"`,
+    });
+  };
 
   const updateSettings = (updates: Partial<PdfSettings>) => {
     onSettingsChange({ ...settings, ...updates });
@@ -108,9 +169,10 @@ export const Settings: React.FC<SettingsProps> = ({
     }
 
     const margins = { ...settings.margins, [side]: value };
-    const pageSize = PAGE_SIZES_MM[settings.pageFormat];
-    const pageWidth = settings.orientation === 'portrait' ? pageSize.width : pageSize.height;
-    const pageHeight = settings.orientation === 'portrait' ? pageSize.height : pageSize.width;
+    const { width: pageWidth, height: pageHeight } = getPageDimensionsMm(
+      settings.pageFormat,
+      settings.orientation
+    );
 
     if (margins.left + margins.right > pageWidth - MIN_CONTENT_SIZE_MM) {
       setMarginError(`Left and right margins must leave at least ${MIN_CONTENT_SIZE_MM} mm of page width.`);
@@ -153,6 +215,108 @@ export const Settings: React.FC<SettingsProps> = ({
         </div>
 
         <div className="space-y-8">
+          {/* Document Presets Section */}
+          <section className="space-y-3" aria-labelledby="document-presets-heading">
+            <h3 id="document-presets-heading" className="text-xs font-semibold text-gray-400 uppercase tracking-widest">
+              Document Presets
+            </h3>
+
+            <div className="grid grid-cols-2 gap-2">
+              {BUILT_IN_PRESETS.map((preset) => {
+                const isActive = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    title={preset.description}
+                    onClick={() => handleApplyPreset(preset)}
+                    className={`p-2.5 text-left rounded-lg border transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-500 text-blue-700 dark:text-blue-300 shadow-sm'
+                        : 'border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/50 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold truncate">{preset.name}</div>
+                    <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                      {preset.description}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {customPresets.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <div className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Custom Presets
+                </div>
+                <div className="space-y-1.5">
+                  {customPresets.map((preset) => {
+                    const isActive = activePresetId === preset.id;
+                    return (
+                      <div
+                        key={preset.id}
+                        className={`flex items-center gap-1 rounded-lg border p-1.5 transition-colors ${
+                          isActive
+                            ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-500'
+                            : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/70'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={isActive}
+                          title={preset.description}
+                          onClick={() => handleApplyPreset(preset)}
+                          className="flex-1 min-w-0 text-left px-1.5 py-0.5 cursor-pointer"
+                        >
+                          <div className="text-xs font-medium text-gray-800 dark:text-gray-200 truncate">
+                            {preset.name}
+                          </div>
+                          <div className="text-[10px] text-gray-500 dark:text-gray-400 truncate">
+                            {preset.description}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete preset ${preset.name}`}
+                          title={`Delete preset ${preset.name}`}
+                          onClick={() => handleDeleteCustomPreset(preset)}
+                          className="p-1.5 rounded text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
+                        >
+                          <i className="bi bi-trash text-xs" aria-hidden="true" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveCustomPreset} className="flex items-center gap-1.5 pt-1">
+              <input
+                type="text"
+                aria-label="Custom preset name"
+                placeholder="Save current as preset..."
+                value={customPresetName}
+                onChange={(e) => setCustomPresetName(e.target.value)}
+                maxLength={60}
+                className="flex-1 min-w-0 p-2 text-xs border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+              />
+              <button
+                type="submit"
+                disabled={!customPresetName.trim()}
+                className={`px-2.5 py-2 text-xs font-medium rounded-lg transition-colors ${
+                  customPresetName.trim()
+                    ? 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'
+                    : 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                }`}
+              >
+                Save
+              </button>
+            </form>
+          </section>
+
           {/* Document Features Section */}
           <section className="space-y-4">
             <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Document Features</h3>
