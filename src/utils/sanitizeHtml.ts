@@ -20,8 +20,10 @@ const ALLOWED_TAGS = [
   'ol',
   'p',
   'pre',
+  'section',
   'span',
   'strong',
+  'sup',
   'table',
   'tbody',
   'td',
@@ -34,6 +36,7 @@ const ALLOWED_TAGS = [
 
 const ALLOWED_ATTR = [
   'alt',
+  'aria-describedby',
   'aria-hidden',
   'aria-label',
   'class',

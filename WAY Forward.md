@@ -178,15 +178,15 @@ This roadmap breaks down the requested fixes, enhancements, and recommended next
 - `ideas.txt` highlights Mermaid diagrams, callouts/admonitions, and footnotes as core content enhancements.
 
 ### Deliverables
-- [ ] **GitHub-Style Callouts / Admonitions:**
-  - [ ] Support `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, and `> [!CAUTION]` blockquotes in `src/hooks/useMarkdown.ts`.
-  - [ ] Add matching callout styles in `src/components/Preview.tsx` (light and dark modes), `src/hooks/usePdfExport.ts`, and cleanly formatted callout labels in `src/hooks/useTextPdfExport.ts`.
-- [ ] **Mermaid Diagram Rendering:**
-  - [ ] Lazy-load `mermaid` so initial bundle size remains small, rendering `mermaid` fenced code blocks into SVG diagrams in `Preview.tsx` and `usePdfExport.ts` (with clear fallback rendering or notice in Text Mode).
-  - [ ] Re-render diagrams cleanly when switching Light/Dark theme via `ThemeToggle.tsx`.
-- [ ] **Footnotes Polish & Sanitization Audit:**
-  - [ ] Verify `remark-gfm` footnote output (`section.footnotes`, back-links, IDs) passes through `src/utils/sanitizeHtml.ts` intact without relaxing XSS rules (`ALLOW_DATA_ATTR: false`, safe URI regex).
-  - [ ] Style footnotes cleanly in `Preview.tsx`, `usePdfExport.ts`, and `useTextPdfExport.ts`.
+- [x] **GitHub-Style Callouts / Admonitions:**
+  - [x] Support `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, and `> [!CAUTION]` blockquotes in `src/hooks/useMarkdown.ts`.
+  - [x] Add matching callout styles in `src/components/Preview.tsx` (light and dark modes), `src/hooks/usePdfExport.ts`, and cleanly formatted callout labels in `src/hooks/useTextPdfExport.ts`.
+- [x] **Mermaid Diagram Rendering:**
+  - [x] Lazy-load `mermaid` so initial bundle size remains small, rendering `mermaid` fenced code blocks into SVG diagrams in `Preview.tsx` and `usePdfExport.ts` (with clear fallback rendering or notice in Text Mode).
+  - [x] Re-render diagrams cleanly when switching Light/Dark theme via `ThemeToggle.tsx`.
+- [x] **Footnotes Polish & Sanitization Audit:**
+  - [x] Verify `remark-gfm` footnote output (`section.footnotes`, back-links, IDs) passes through `src/utils/sanitizeHtml.ts` intact without relaxing XSS rules (`ALLOW_DATA_ATTR: false`, safe URI regex).
+  - [x] Style footnotes cleanly in `Preview.tsx`, `usePdfExport.ts`, and `useTextPdfExport.ts`.
 
 ### Acceptance Check
 - [ ] Render a document containing a `> [!WARNING]` callout, a `mermaid` flowchart, and GFM footnotes `[^1]`; verify dark/light preview rendering and Image Mode PDF export fidelity.

@@ -2,10 +2,12 @@ import { useState } from 'react';
 import html2pdf from 'html2pdf.js';
 import { useTextPdfExport } from './useTextPdfExport';
 import { getPageDimensionsMm } from '../constants/pageDimensions';
+import { CALLOUT_STYLES, getCalloutType } from '../constants/callouts';
 import type { PdfSettings } from '../types';
 import { PAGE_BREAK_CLASS } from '../utils/pageBreak';
 import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
+import { renderMermaidInHtml } from '../utils/mermaid';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 const ensureFontsLoaded = async (settings: PdfSettings): Promise<void> => {
@@ -31,8 +33,15 @@ export const usePdfExport = () => {
     fileName: string,
     settings: PdfSettings
   ) => {
+    const sanitizedContent = sanitizeHtml(htmlContent);
+    setExportProgress(15);
+    const renderedContent = await renderMermaidInHtml(sanitizedContent, {
+      dark: false,
+      fontFamily: settings.fonts.body,
+    });
+
     const element = document.createElement('div');
-    element.innerHTML = sanitizeHtml(htmlContent);
+    element.innerHTML = renderedContent;
     element.style.fontFamily = settings.fonts.body;
     element.style.fontSize = `${settings.fontSize.body}px`;
     element.style.lineHeight = '1.6';
@@ -164,6 +173,94 @@ export const usePdfExport = () => {
     const mfracSpans = element.querySelectorAll('.katex .mfrac > span');
     mfracSpans.forEach((span) => {
       (span as HTMLElement).style.textAlign = 'center';
+    });
+
+    // Style GitHub-style callouts with their matching accent palette
+    const callouts = element.querySelectorAll<HTMLElement>('.docsculptor-callout');
+    callouts.forEach((callout) => {
+      const type = getCalloutType(callout.className) ?? 'note';
+      const palette = CALLOUT_STYLES[type];
+      callout.style.margin = '1.5em 0';
+      callout.style.padding = '0.85em 1.1em';
+      callout.style.borderLeft = `4px solid ${palette.accent}`;
+      callout.style.borderRadius = '0 6px 6px 0';
+      callout.style.backgroundColor = palette.background;
+      callout.style.fontStyle = 'normal';
+      callout.style.pageBreakInside = 'avoid';
+
+      const title = callout.querySelector<HTMLElement>('.docsculptor-callout-title');
+      if (title) {
+        title.style.margin = '0 0 0.45em';
+        title.style.fontFamily = settings.fonts.headings;
+        title.style.fontSize = `${Math.max(10, settings.fontSize.body * 0.82)}px`;
+        title.style.fontWeight = '700';
+        title.style.letterSpacing = '0.06em';
+        title.style.lineHeight = '1.3';
+        title.style.textTransform = 'uppercase';
+        title.style.color = palette.accent;
+      }
+
+      callout.querySelectorAll<HTMLElement>('p:not(.docsculptor-callout-title)').forEach((paragraph) => {
+        paragraph.style.color = '#374151';
+        paragraph.style.margin = '0 0 0.6em';
+      });
+      const lastParagraph = callout.querySelector<HTMLElement>(
+        'p:not(.docsculptor-callout-title):last-of-type'
+      );
+      if (lastParagraph) lastParagraph.style.marginBottom = '0';
+    });
+
+    // Mermaid blocks are pre-rendered to SVG and kept on a single page
+    const mermaidBlocks = element.querySelectorAll<HTMLElement>('.docsculptor-mermaid');
+    mermaidBlocks.forEach((block) => {
+      block.style.margin = '1.5em 0';
+      block.style.padding = '0.5em';
+      block.style.textAlign = 'center';
+      block.style.pageBreakInside = 'avoid';
+      block.querySelectorAll<SVGElement>('svg').forEach((svg) => {
+        svg.style.maxWidth = '100%';
+        svg.style.height = 'auto';
+      });
+    });
+
+    // Footnote sections get a subtle divider and compact type scale
+    const footnoteSections = element.querySelectorAll<HTMLElement>('.footnotes');
+    footnoteSections.forEach((section) => {
+      section.style.marginTop = '2.5em';
+      section.style.paddingTop = '1em';
+      section.style.borderTop = '1px solid #d1d5db';
+      section.style.fontSize = `${Math.max(11, settings.fontSize.body * 0.88)}px`;
+
+      const heading = section.querySelector<HTMLElement>('h2');
+      if (heading) {
+        heading.style.display = 'block';
+        heading.style.position = 'static';
+        heading.style.width = 'auto';
+        heading.style.height = 'auto';
+        heading.style.margin = '0 0 0.6em';
+        heading.style.overflow = 'visible';
+        heading.style.clip = 'auto';
+        heading.style.whiteSpace = 'normal';
+        heading.style.fontFamily = settings.fonts.headings;
+        heading.style.fontSize = `${Math.max(12, settings.fontSize.body * 0.95)}px`;
+        heading.style.fontWeight = '700';
+        heading.style.color = '#6b7280';
+      }
+
+      section.querySelectorAll<HTMLElement>('ol').forEach((list) => {
+        list.style.margin = '0';
+        list.style.paddingLeft = '1.35em';
+      });
+      section.querySelectorAll<HTMLElement>('li').forEach((item) => {
+        item.style.margin = '0.35em 0';
+      });
+      section.querySelectorAll<HTMLElement>('p').forEach((paragraph) => {
+        paragraph.style.margin = '0';
+      });
+      section.querySelectorAll<HTMLElement>('a').forEach((anchor) => {
+        anchor.style.color = '#2563eb';
+        anchor.style.textDecoration = 'none';
+      });
     });
 
     // Add padding to prevent cutoff

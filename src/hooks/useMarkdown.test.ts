@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { renderDocumentToHtml } from './useMarkdown';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
+
+const toContainer = (html: string): HTMLDivElement => {
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  return container;
+};
+
+describe('GitHub-style callouts', () => {
+  it('renders each supported alert type as a styled callout with a real title', async () => {
+    const md = [
+      '> [!NOTE]\n> Informational body.',
+      '> [!TIP]\n> Helpful body.',
+      '> [!IMPORTANT]\n> Important body.',
+      '> [!WARNING]\n> Warning body.',
+      '> [!CAUTION]\n> Caution body.',
+    ].join('\n\n');
+
+    const html = await renderDocumentToHtml(md, 'markdown');
+    const container = toContainer(html);
+
+    for (const type of ['note', 'tip', 'important', 'warning', 'caution']) {
+      const callout = container.querySelector(`blockquote.docsculptor-callout-${type}`);
+      expect(callout).not.toBeNull();
+      expect(callout?.getAttribute('role')).toBe('note');
+      expect(callout?.querySelector('.docsculptor-callout-title')).not.toBeNull();
+    }
+  });
+
+  it('uses a custom title when one is provided after the alert marker', async () => {
+    const html = await renderDocumentToHtml(
+      '> [!WARNING] Migration Advisory\n> Back up your database first.',
+      'markdown'
+    );
+    const callout = toContainer(html).querySelector('blockquote.docsculptor-callout-warning');
+
+    expect(callout?.querySelector('.docsculptor-callout-title')?.textContent).toBe(
+      'Migration Advisory'
+    );
+    expect(callout?.textContent).toContain('Back up your database first.');
+    expect(callout?.textContent).not.toContain('[!WARNING]');
+  });
+
+  it('leaves ordinary blockquotes untouched', async () => {
+    const html = await renderDocumentToHtml('> Just a regular quote.', 'markdown');
+    const container = toContainer(html);
+
+    expect(container.querySelector('.docsculptor-callout')).toBeNull();
+    expect(container.querySelector('blockquote')?.textContent).toContain('Just a regular quote.');
+  });
+});
+
+describe('GFM footnotes', () => {
+  it('keeps footnote sections, references, and back-links while stripping data attributes', async () => {
+    const html = await renderDocumentToHtml(
+      'A statement with a footnote.[^1]\n\n[^1]: The footnote detail.',
+      'markdown'
+    );
+    const container = toContainer(html);
+
+    const section = container.querySelector('section.footnotes');
+    expect(section).not.toBeNull();
+    expect(section?.hasAttribute('data-footnotes')).toBe(false);
+
+    const reference = container.querySelector('p sup a');
+    expect(reference?.getAttribute('href')).toBe('#user-content-fn-1');
+    expect(reference?.getAttribute('id')).toBe('user-content-fnref-1');
+    expect(reference?.hasAttribute('data-footnote-ref')).toBe(false);
+
+    const item = container.querySelector('section.footnotes li#user-content-fn-1');
+    expect(item?.textContent).toContain('The footnote detail.');
+
+    const backlink = item?.querySelector('a');
+    expect(backlink?.getAttribute('href')).toBe('#user-content-fnref-1');
+    expect(backlink?.getAttribute('aria-label')).toBe('Back to reference 1');
+  });
+
+  it('does not loosen sanitization to allow scripts in footnotes', async () => {
+    const html = await renderDocumentToHtml(
+      'Text[^1]\n\n[^1]: <script>window.__xss = true</script> Safe footnote.',
+      'markdown'
+    );
+    const sanitized = sanitizeHtml(html);
+    const container = toContainer(sanitized);
+
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('section.footnotes')).not.toBeNull();
+    expect(container.textContent).toContain('Safe footnote.');
+  });
+});

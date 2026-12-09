@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PDF_SETTINGS } from '../utils/settingsStorage';
 
 const {
@@ -107,5 +107,80 @@ describe('useTextPdfExport manual page breaks', () => {
 
     expect(sectionOneCall?.page).toBe(1);
     expect(sectionTwoCall?.page).toBe(2);
+  });
+});
+
+describe('useTextPdfExport rich Markdown fallbacks', () => {
+  beforeEach(() => {
+    pageCalls.state.currentPage = 1;
+    pageCalls.state.totalPages = 1;
+    pageCalls.calls.length = 0;
+    addPageMock.mockClear();
+    textMock.mockClear();
+    setPageMock.mockClear();
+    saveMock.mockClear();
+    setFontMock.mockClear();
+    setFontSizeMock.mockClear();
+    setTextColorMock.mockClear();
+    setDrawColorMock.mockClear();
+    setFillColorMock.mockClear();
+    setLineWidthMock.mockClear();
+    lineMock.mockClear();
+    rectMock.mockClear();
+    splitTextToSizeMock.mockClear();
+    getTextWidthMock.mockClear();
+    linkMock.mockClear();
+  });
+
+  const renderedText = (): string[] =>
+    pageCalls.calls.flatMap((call) => (Array.isArray(call.text) ? call.text : [call.text]));
+
+  it('renders a colored callout label followed by its body text', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<blockquote class="docsculptor-callout docsculptor-callout-warning">' +
+        '<p class="docsculptor-callout-title">Warning</p><p>Be careful.</p></blockquote>',
+      'callout',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    expect(renderedText()).toContain('WARNING');
+    expect(renderedText().join(' ')).toContain('Be careful.');
+    expect(setTextColorMock).toHaveBeenCalledWith(217, 119, 6);
+  });
+
+  it('renders a clear Mermaid fallback notice plus the diagram source', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<pre><code class="hljs language-mermaid">graph TD; A--&gt;B</code></pre>',
+      'diagram',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const text = renderedText().join('\n');
+    expect(text).toContain('Mermaid Diagram');
+    expect(text).toContain('Rendered diagram available in Image PDF mode.');
+    expect(text).toContain('graph TD; A-->B');
+  });
+
+  it('renders footnotes as a labeled section and strips return-arrow back-links', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<p>Statement.<sup><a href="#user-content-fn-1">1</a></sup></p>' +
+        '<section class="footnotes"><h2 class="sr-only">Footnotes</h2><ol>' +
+        '<li id="user-content-fn-1"><p>Footnote detail. ' +
+        '<a href="#user-content-fnref-1" class="data-footnote-backref">↩</a></p></li>' +
+        '</ol></section>',
+      'footnotes',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const text = renderedText().join('\n');
+    expect(text).toContain('Footnotes');
+    expect(text).toContain('Footnote detail.');
+    expect(text).not.toContain('↩');
   });
 });

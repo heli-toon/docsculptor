@@ -30,6 +30,28 @@ describe('Preview component', () => {
     expect(darkThemeLink?.disabled).toBe(false);
   });
 
+  it('injects callout, mermaid, and footnote styles into the preview stylesheet', () => {
+    const { container } = render(
+      <Preview
+        content={
+          '<blockquote class="docsculptor-callout docsculptor-callout-warning">' +
+          '<p class="docsculptor-callout-title">Warning</p><p>Body</p></blockquote>' +
+          '<div class="docsculptor-mermaid"><svg></svg></div>' +
+          '<section class="footnotes"><h2>Footnotes</h2><ol><li>Note</li></ol></section>'
+        }
+        isProcessing={false}
+        settings={DEFAULT_PDF_SETTINGS}
+      />
+    );
+
+    const styleTag = container.querySelector('style');
+    expect(styleTag?.textContent).toContain('.preview-content .docsculptor-callout-');
+    expect(styleTag?.textContent).toContain('.docsculptor-callout-warning');
+    expect(styleTag?.textContent).toContain('border-left-color: #d97706;');
+    expect(styleTag?.textContent).toContain('.preview-content .docsculptor-mermaid');
+    expect(styleTag?.textContent).toContain('.preview-content .footnotes');
+  });
+
   it('injects configured body, heading, and code fonts into preview styles', () => {
     const { container } = render(
       <Preview

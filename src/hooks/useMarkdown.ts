@@ -15,6 +15,7 @@ import rehypeHighlight from 'rehype-highlight';
 import { VFile } from 'vfile';
 import type { PdfSettings } from '../types';
 import { remarkPageBreak, replaceHtmlPageBreaks } from '../utils/pageBreak';
+import { remarkCallouts } from '../utils/callouts';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 export async function renderDocumentToHtml(
@@ -44,6 +45,7 @@ export async function renderDocumentToHtml(
     .use(remarkGfm)
     .use(remarkBreaks)
     .use(remarkPageBreak)
+    .use(remarkCallouts)
     .use(remarkEmoji)
     .use(remarkMath)
     .use(remarkToc, { heading: settings?.tocTitle || 'Table of Contents', tight: true })

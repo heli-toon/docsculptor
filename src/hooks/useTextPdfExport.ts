@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import { getPdfFontFamily } from '../constants/fonts';
+import { CALLOUT_STYLES, getCalloutType } from '../constants/callouts';
 import type { PdfSettings } from '../types';
 import { isPageBreakElement } from '../utils/pageBreak';
 import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
@@ -165,6 +166,69 @@ export const useTextPdfExport = () => {
         }
       };
 
+      // Render ordered and unordered lists (also reused by the footnotes section)
+      const renderList = (list: Element, depth = 0): void => {
+        const isOrdered = list.tagName.toLowerCase() === 'ol';
+        // Only process this list's immediate items. Descendant items belong to
+        // nested lists and are rendered recursively below.
+        const listItems = Array.from(list.children).filter(
+          (child): child is HTMLLIElement => child.tagName.toLowerCase() === 'li'
+        );
+        let itemNumber = isOrdered ? Number(list.getAttribute('start') || 1) : 0;
+
+        listItems.forEach((li) => {
+          if (isOrdered && li.hasAttribute('value')) {
+            itemNumber = Number(li.getAttribute('value'));
+          }
+
+          // Exclude nested lists and footnote back-links from the item's own text;
+          // nested lists render separately and the return arrow is not meaningful
+          // in a text PDF.
+          const itemContent = li.cloneNode(true) as Element;
+          itemContent.querySelectorAll('ul, ol, .data-footnote-backref').forEach((nodeToRemove) =>
+            nodeToRemove.remove()
+          );
+          const text = getCleanTextContent(itemContent, false);
+          const bullet = isOrdered ? `${itemNumber}. ` : '• ';
+          const listX = margin + 5 + (depth * 5);
+          const availableWidth = pageWidth - settings.margins.right - listX;
+
+          if (text.trim()) {
+            pdf.setFont(bodyPdfFont, 'normal');
+            pdf.setFontSize(settings.fontSize.body);
+
+            const bulletWidth = pdf.getTextWidth(bullet);
+            const lines = pdf.splitTextToSize(text, Math.max(10, availableWidth - bulletWidth));
+            if (lines.length > 0) {
+              const anchor = li.querySelector('a');
+              const href = anchor?.getAttribute('href');
+              if (href?.startsWith('#')) {
+                checkPageBreak(lineHeight * 1.2);
+                pendingPdfLinks.push({
+                  page: pdf.getNumberOfPages(),
+                  x: listX + bulletWidth,
+                  y: yPosition - lineHeight * 1.2,
+                  width: Math.min(pdf.getTextWidth(text), availableWidth - bulletWidth),
+                  height: lineHeight * 1.2,
+                  targetId: href.slice(1)
+                });
+              }
+              renderLines([bullet + lines[0]], listX, 1.2, settings.fontSize.body);
+              renderLines(lines.slice(1), listX + bulletWidth, 1.2, settings.fontSize.body);
+            }
+            yPosition += 1; // Reduced spacing
+          }
+
+          const nestedLists = Array.from(li.children).filter(child => {
+            const childTag = child.tagName.toLowerCase();
+            return childTag === 'ul' || childTag === 'ol';
+          });
+          nestedLists.forEach(nestedList => renderList(nestedList, depth + 1));
+
+          if (isOrdered) itemNumber += 1;
+        });
+      };
+
       // Process elements with proper hierarchy
       const processNode = (node: Node): void => {
         if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -189,6 +253,62 @@ export const useTextPdfExport = () => {
             pdf.addPage();
             yPosition = settings.margins.top;
           }
+          return;
+        }
+
+        // GitHub-style callouts: render a colored label followed by the body
+        if (element.classList.contains('docsculptor-callout')) {
+          const type = getCalloutType(element.className) ?? 'note';
+          const palette = CALLOUT_STYLES[type];
+          const titleElement = element.querySelector('.docsculptor-callout-title');
+          const label = titleElement
+            ? getCleanTextContent(titleElement, false)
+            : palette.label;
+
+          yPosition += 4;
+          checkPageBreak(lineHeight * 3);
+          pdf.setFont(headingPdfFont, 'bold');
+          pdf.setFontSize(Math.max(settings.fontSize.body - 1, 9));
+          pdf.setTextColor(...palette.accentRgb);
+          pdf.text(label.toUpperCase(), margin, yPosition);
+          pdf.setTextColor(0, 0, 0);
+          yPosition += lineHeight * 1.5;
+
+          for (const child of Array.from(element.children)) {
+            if (child.classList.contains('docsculptor-callout-title')) continue;
+            processNode(child);
+          }
+
+          yPosition += 4;
+          return;
+        }
+
+        // GFM footnotes: divider, label, and a compact ordered list
+        if (tagName === 'section' && element.classList.contains('footnotes')) {
+          checkPageBreak(18);
+          yPosition += 6;
+          pdf.setDrawColor(200, 200, 200);
+          pdf.setLineWidth(0.3);
+          pdf.line(margin, yPosition, pageWidth - settings.margins.right, yPosition);
+          yPosition += 7;
+
+          pdf.setFont(headingPdfFont, 'bold');
+          pdf.setFontSize(Math.max(settings.fontSize.body - 1, 9));
+          pdf.setTextColor(100, 100, 100);
+          pdf.text('Footnotes', margin, yPosition);
+          pdf.setTextColor(0, 0, 0);
+          yPosition += lineHeight * 1.5;
+
+          const footnoteList = element.querySelector('ol');
+          if (footnoteList) {
+            renderList(footnoteList);
+          } else {
+            for (const child of Array.from(element.children)) {
+              processNode(child);
+            }
+          }
+
+          yPosition += 4;
           return;
         }
 
@@ -233,9 +353,25 @@ export const useTextPdfExport = () => {
 
           case 'pre': {
             const text = getCleanTextContent(element, true); // Preserve spacing for code
-            
+            const isMermaidBlock = element.querySelector('code.language-mermaid') !== null;
+
             if (text.trim()) {
               yPosition += 5; // Reduced from 8
+
+              if (isMermaidBlock) {
+                pdf.setFont(headingPdfFont, 'bold');
+                pdf.setFontSize(Math.max(settings.fontSize.body - 1, 10));
+                pdf.text('Mermaid Diagram', margin, yPosition);
+                yPosition += lineHeight * 1.4;
+
+                pdf.setFont(bodyPdfFont, 'italic');
+                pdf.setFontSize(Math.max(settings.fontSize.body - 2, 9));
+                pdf.setTextColor(100, 100, 100);
+                pdf.text('Rendered diagram available in Image PDF mode.', margin, yPosition);
+                pdf.setTextColor(0, 0, 0);
+                yPosition += lineHeight * 1.4;
+              }
+
               pdf.setFont(codePdfFont, 'normal');
               pdf.setFontSize(Math.max(settings.fontSize.code, 8));
               
@@ -269,65 +405,6 @@ export const useTextPdfExport = () => {
 
           case 'ul':
           case 'ol': {
-            const renderList = (list: Element, depth = 0): void => {
-              const isOrdered = list.tagName.toLowerCase() === 'ol';
-              // Only process this list's immediate items. Descendant items belong to
-              // nested lists and are rendered recursively below.
-              const listItems = Array.from(list.children).filter(
-                (child): child is HTMLLIElement => child.tagName.toLowerCase() === 'li'
-              );
-              let itemNumber = isOrdered ? Number(list.getAttribute('start') || 1) : 0;
-
-              listItems.forEach((li) => {
-                if (isOrdered && li.hasAttribute('value')) {
-                  itemNumber = Number(li.getAttribute('value'));
-                }
-
-                // Exclude nested lists from the item's own text; their content is
-                // rendered separately so it is neither flattened nor duplicated.
-                const itemContent = li.cloneNode(true) as Element;
-                itemContent.querySelectorAll('ul, ol').forEach(nestedList => nestedList.remove());
-                const text = getCleanTextContent(itemContent, false);
-                const bullet = isOrdered ? `${itemNumber}. ` : '• ';
-                const listX = margin + 5 + (depth * 5);
-                const availableWidth = pageWidth - settings.margins.right - listX;
-
-                if (text.trim()) {
-                  pdf.setFont(bodyPdfFont, 'normal');
-                  pdf.setFontSize(settings.fontSize.body);
-
-                  const bulletWidth = pdf.getTextWidth(bullet);
-                  const lines = pdf.splitTextToSize(text, Math.max(10, availableWidth - bulletWidth));
-                  if (lines.length > 0) {
-                    const anchor = li.querySelector('a');
-                    const href = anchor?.getAttribute('href');
-                    if (href?.startsWith('#')) {
-                      checkPageBreak(lineHeight * 1.2);
-                      pendingPdfLinks.push({
-                        page: pdf.getNumberOfPages(),
-                        x: listX + bulletWidth,
-                        y: yPosition - lineHeight * 1.2,
-                        width: Math.min(pdf.getTextWidth(text), availableWidth - bulletWidth),
-                        height: lineHeight * 1.2,
-                        targetId: href.slice(1)
-                      });
-                    }
-                    renderLines([bullet + lines[0]], listX, 1.2, settings.fontSize.body);
-                    renderLines(lines.slice(1), listX + bulletWidth, 1.2, settings.fontSize.body);
-                  }
-                  yPosition += 1; // Reduced spacing
-                }
-
-                const nestedLists = Array.from(li.children).filter(child => {
-                  const childTag = child.tagName.toLowerCase();
-                  return childTag === 'ul' || childTag === 'ol';
-                });
-                nestedLists.forEach(nestedList => renderList(nestedList, depth + 1));
-
-                if (isOrdered) itemNumber += 1;
-              });
-            };
-
             yPosition += 3; // Reduced from 5
             renderList(element);
             yPosition += 3; // Reduced from 5

@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MM_TO_PX, getPageDimensionsMm } from '../constants/pageDimensions';
+import { CALLOUT_STYLES, type CalloutType } from '../constants/callouts';
 import type { PdfSettings } from '../types';
 import type { ShowToastOptions } from '../hooks/useToast';
+import { useIsDarkMode } from '../hooks/useIsDarkMode';
+import { hasMermaidBlocks, renderMermaidInHtml } from '../utils/mermaid';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 interface PreviewProps {
@@ -11,6 +14,32 @@ interface PreviewProps {
   onNotify?: (options: ShowToastOptions) => void;
   settings: PdfSettings;
 }
+
+const CALLOUT_STYLE_RULES = (
+  Object.entries(CALLOUT_STYLES) as Array<[CalloutType, (typeof CALLOUT_STYLES)[CalloutType]]>
+)
+  .map(
+    ([type, style]) => `
+      .preview-content .docsculptor-callout-${type} {
+        border-left-color: ${style.accent};
+        background-color: ${style.background};
+      }
+      .dark .preview-content .docsculptor-callout-${type} {
+        border-left-color: ${style.darkAccent};
+        background-color: ${style.darkBackground};
+      }
+      .dark .preview-content .docsculptor-callout-${type} p {
+        color: ${style.darkText};
+      }
+      .preview-content .docsculptor-callout-${type} .docsculptor-callout-title {
+        color: ${style.accent};
+      }
+      .dark .preview-content .docsculptor-callout-${type} .docsculptor-callout-title {
+        color: ${style.darkAccent};
+      }
+    `
+  )
+  .join('\n');
 
 export const Preview: React.FC<PreviewProps> = ({
   content,
@@ -23,9 +52,15 @@ export const Preview: React.FC<PreviewProps> = ({
   const [pageView, setPageView] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const [sheetHeight, setSheetHeight] = useState(0);
+  const [renderedMermaid, setRenderedMermaid] = useState<{
+    source: string;
+    dark: boolean;
+    html: string;
+  } | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const isDark = useIsDarkMode();
 
   const pageDimensionsMm = useMemo(
     () => getPageDimensionsMm(settings.pageFormat, settings.orientation),
@@ -189,6 +224,123 @@ export const Preview: React.FC<PreviewProps> = ({
         background: #374151;
         border-color: #4b5563;
       }
+
+      /* GitHub-style callouts / admonitions */
+      .preview-content .docsculptor-callout {
+        margin: 1.75em 0;
+        padding: 0.9em 1.15em;
+        border-left: 4px solid #2563eb;
+        border-radius: 0 0.5rem 0.5rem 0;
+        background-color: #eff6ff;
+        font-style: normal;
+        quotes: none;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .preview-content .docsculptor-callout > :first-child {
+        margin-top: 0;
+      }
+      .preview-content .docsculptor-callout > :last-child {
+        margin-bottom: 0;
+      }
+      .preview-content .docsculptor-callout p {
+        color: #374151;
+      }
+      .preview-content .docsculptor-callout .docsculptor-callout-title {
+        margin: 0 0 0.45em;
+        font-family: ${settings.fonts.headings};
+        font-size: 0.82em;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        line-height: 1.3;
+        text-transform: uppercase;
+        border: 0;
+      }
+      .dark .preview-content .docsculptor-callout p {
+        color: #e5e7eb;
+      }
+      ${CALLOUT_STYLE_RULES}
+
+      /* Mermaid diagrams */
+      .preview-content .docsculptor-mermaid {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 1.75em 0;
+        padding: 0.5em;
+        overflow-x: auto;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .preview-content .docsculptor-mermaid svg {
+        max-width: 100%;
+        height: auto;
+      }
+      .preview-content .docsculptor-mermaid-error {
+        display: block;
+        padding: 0.85em 1.1em;
+        border: 1px solid #fca5a5;
+        border-left: 4px solid #dc2626;
+        border-radius: 0 0.5rem 0.5rem 0;
+        background-color: #fef2f2;
+      }
+      .preview-content .docsculptor-mermaid-error-label {
+        margin: 0 0 0.5em;
+        color: #b91c1c;
+        font-family: ${settings.fonts.headings};
+        font-size: 0.85em;
+        font-weight: 700;
+      }
+      .dark .preview-content .docsculptor-mermaid-error {
+        border-color: #7f1d1d;
+        border-left-color: #f87171;
+        background-color: #450a0a;
+      }
+      .dark .preview-content .docsculptor-mermaid-error-label {
+        color: #fecaca;
+      }
+
+      /* GFM footnotes */
+      .preview-content .footnotes {
+        margin-top: 3em;
+        padding-top: 1em;
+        border-top: 1px solid #e5e7eb;
+        font-size: 0.9em;
+      }
+      .dark .preview-content .footnotes {
+        border-top-color: #4b5563;
+      }
+      .preview-content .footnotes h2 {
+        margin: 0 0 0.6em;
+        font-family: ${settings.fonts.headings};
+        font-size: 1em;
+        font-weight: 700;
+        color: #4b5563;
+      }
+      .dark .preview-content .footnotes h2 {
+        color: #9ca3af;
+      }
+      .preview-content .footnotes ol {
+        margin: 0;
+        padding-left: 1.35em;
+      }
+      .preview-content .footnotes li {
+        margin: 0.35em 0;
+      }
+      .preview-content .footnotes li p {
+        margin: 0;
+      }
+      .preview-content .footnotes a {
+        color: #2563eb;
+        text-decoration: none;
+      }
+      .dark .preview-content .footnotes a {
+        color: #60a5fa;
+      }
+      .preview-content sup a {
+        font-weight: 600;
+        text-decoration: none;
+      }
       
       .preview-content code, .preview-content pre {
         font-family: ${settings.fonts.code};
@@ -252,6 +404,41 @@ export const Preview: React.FC<PreviewProps> = ({
   }, [settings]);
 
   const sanitizedHtml = useMemo(() => (content ? sanitizeHtml(content) : ''), [content]);
+
+  useEffect(() => {
+    if (!sanitizedHtml || !hasMermaidBlocks(sanitizedHtml)) {
+      setRenderedMermaid(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    renderMermaidInHtml(sanitizedHtml, {
+      dark: isDark,
+      fontFamily: settings.fonts.body,
+    })
+      .then((html) => {
+        if (!cancelled) {
+          setRenderedMermaid({ source: sanitizedHtml, dark: isDark, html });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRenderedMermaid(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sanitizedHtml, isDark, settings.fonts.body]);
+
+  const displayHtml =
+    renderedMermaid &&
+    renderedMermaid.source === sanitizedHtml &&
+    renderedMermaid.dark === isDark
+      ? renderedMermaid.html
+      : sanitizedHtml;
 
   const handleCopyHtml = async () => {
     if (!sanitizedHtml) return;
@@ -421,7 +608,7 @@ export const Preview: React.FC<PreviewProps> = ({
             >
               <div
                 className={previewProseClassName}
-                dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+                dangerouslySetInnerHTML={{ __html: displayHtml }}
               />
             </div>
           </div>
@@ -429,7 +616,7 @@ export const Preview: React.FC<PreviewProps> = ({
       ) : (
         <div
           className={previewProseClassName}
-          dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
+          dangerouslySetInnerHTML={{ __html: displayHtml }}
         />
       )}
     </div>

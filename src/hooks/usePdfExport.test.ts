@@ -98,4 +98,32 @@ describe('usePdfExport Image Mode page breaks', () => {
     expect(breakEl?.style.pageBreakBefore).toBe('always');
     expect(breakEl?.style.height).toBe('0px');
   });
+
+  it('applies inline callout and footnote styles so exported images match the preview', async () => {
+    const { result } = renderHook(() => usePdfExport());
+
+    await result.current.exportToPdf(
+      '<blockquote class="docsculptor-callout docsculptor-callout-warning">' +
+        '<p class="docsculptor-callout-title">Warning</p><p>Be careful.</p></blockquote>' +
+        '<section class="footnotes"><h2 class="sr-only">Footnotes</h2><ol>' +
+        '<li id="user-content-fn-1"><p>Footnote detail.</p></li></ol></section>',
+      'rich-content',
+      { ...DEFAULT_PDF_SETTINGS, exportMode: 'image' }
+    );
+
+    const callout = capturedState.element?.querySelector('.docsculptor-callout') as HTMLElement | null;
+    expect(callout).not.toBeNull();
+    expect(callout?.style.borderLeft).toContain('4px');
+    expect(callout?.style.padding).toBe('0.85em 1.1em');
+    expect(callout?.style.pageBreakInside).toBe('avoid');
+
+    const title = callout?.querySelector('.docsculptor-callout-title') as HTMLElement | null;
+    expect(title?.style.textTransform).toBe('uppercase');
+    expect(title?.style.color).not.toBe('');
+
+    const footnotes = capturedState.element?.querySelector('.footnotes') as HTMLElement | null;
+    expect(footnotes?.style.borderTop).toContain('1px');
+    const footnoteHeading = footnotes?.querySelector('h2') as HTMLElement | null;
+    expect(footnoteHeading?.style.display).toBe('block');
+  });
 });

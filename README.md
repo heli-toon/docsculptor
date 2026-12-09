@@ -149,6 +149,9 @@ DocSculptor supports GitHub Flavored Markdown including:
 - **Emojis** 😊 (in Image PDF mode)
 - **Strikethrough**
 - **Task lists**
+- **Footnotes** (GFM `[^1]` references with back-links)
+- **GitHub-style callouts** using `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, and `> [!CAUTION]`
+- **Mermaid diagrams** via ` ```mermaid ` fenced blocks (rendered in Preview and Image PDF mode)
 - **Math equations** (LaTeX/KaTeX syntax)
   - Inline math: `$E = mc^2$`
   - Block math: `$$\int_{-\infty}^{\infty} e^{-x^2} dx = \sqrt{\pi}$$`

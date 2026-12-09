@@ -274,4 +274,33 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  .preview-content .docsculptor-callout {
+    border: 1px solid #d1d5db !important;
+    border-left-width: 4px !important;
+    background-color: #f9fafb !important;
+    color: #111827 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .preview-content .docsculptor-callout p,
+  .preview-content .docsculptor-callout .docsculptor-callout-title {
+    color: #111827 !important;
+  }
+
+  .preview-content .docsculptor-mermaid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .preview-content .footnotes {
+    border-top-color: #d1d5db !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .preview-content .footnotes a {
+    color: #1d4ed8 !important;
+  }
 }
