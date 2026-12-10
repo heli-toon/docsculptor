@@ -200,17 +200,20 @@ This roadmap breaks down the requested fixes, enhancements, and recommended next
 - `src/components/Preview.tsx` loads Highlight.js and KaTeX stylesheets from external CDNs (`cdnjs.cloudflare.com` and `cdn.jsdelivr.net`), whereas `public/sw.js` only caches same-origin requests—leaving syntax highlighting and math styling degraded offline.
 
 ### Deliverables
-- [ ] **Self-Hosted Preview Assets for Full Offline PWA Support:**
-  - [ ] Replace external CDN `<link>` tags in `src/components/Preview.tsx` with local CSS imports from `katex` (already in `package.json`) and local Highlight.js theme CSS so `public/sw.js` caches all preview styles offline.
-- [ ] **TTF Font Embedding in Text PDF Mode:**
-  - [ ] Bundle or lazy-load `.ttf` font files (e.g., Inter, Roboto, Merriweather, Lora, JetBrains Mono, Liberation Sans/Serif/Mono) and register them into `jsPDF` VFS (`pdf.addFileToVFS` / `pdf.addFont`) in `src/hooks/useTextPdfExport.ts` on demand.
-  - [ ] Add an automated verification test or fallback path to `helvetica`/`times`/`courier` if a font file fails to load.
-- [ ] **Expanded Unicode Support in Text PDF Mode:**
-  - [ ] Relax `cleanText` in `src/hooks/useTextPdfExport.ts` when an embedded Unicode-capable TTF font is active so accented characters, em-dashes, arrows, and technical symbols render accurately instead of being stripped.
+- [x] **Self-Hosted Preview Assets for Full Offline PWA Support:**
+  - [x] Replace external CDN `<link>` tags in `src/components/Preview.tsx` with local CSS imports from `katex` (already in `package.json`) and local Highlight.js theme CSS so `public/sw.js` caches all preview styles offline.
+  - [x] Move KaTeX, Highlight.js light theme, and Bootstrap Icons styles into `src/styles/preview-assets.ts` and inject the Highlight.js dark theme from bundled CSS (`?raw`) only while dark mode is active.
+- [x] **TTF Font Embedding in Text PDF Mode:**
+  - [x] Bundle or lazy-load `.ttf` font files (e.g., Inter, Roboto, Merriweather, Lora, JetBrains Mono, Liberation Sans/Serif/Mono) and register them into `jsPDF` VFS (`pdf.addFileToVFS` / `pdf.addFont`) in `src/hooks/useTextPdfExport.ts` on demand.
+  - [x] Bundle the real `Inter` TTF for exact Inter output and map the remaining registry families to three bundled, metric-compatible Liberation TTF families (Sans/Serif/Mono) in `src/constants/pdfFonts.ts` + `src/utils/pdfFontEmbedding.ts`, fetched lazily and cached for repeated exports.
+  - [x] Add an automated verification test or fallback path to `helvetica`/`times`/`courier` if a font file fails to load.
+- [x] **Expanded Unicode Support in Text PDF Mode:**
+  - [x] Relax `cleanText` in `src/hooks/useTextPdfExport.ts` when an embedded Unicode-capable TTF font is active so accented characters, em-dashes, arrows, and technical symbols render accurately instead of being stripped.
+  - [x] Apply the same Unicode-aware sanitization to cover pages and running headers/footers in `src/utils/pdfTokens.ts` / `src/utils/pdfPageChrome.ts` when an embedded font is active.
 
 ### Acceptance Check
-- [ ] Disable network access in DevTools (offline mode) and verify KaTeX equations, code syntax highlighting, and `@fontsource/*` fonts still render in `Preview.tsx`.
-- [ ] Export a document containing accented characters (`é`, `ü`, `—`, `→`) in Text Mode with **Inter** selected and verify the PDF embeds the Inter font and preserves Unicode text.
+- [x] Disable network access in DevTools (offline mode) and verify KaTeX equations, code syntax highlighting, and `@fontsource/*` fonts still render in `Preview.tsx`.
+- [x] Export a document containing accented characters (`é`, `ü`, `—`, `→`) in Text Mode with **Inter** selected and verify the PDF embeds the Inter font and preserves Unicode text.
 
 ---
 

@@ -71,6 +71,10 @@ describe('pdfTokens', () => {
         '© 2026 "DocSculptor" — v1 -> v2 • Draft...'
       );
     });
+
+    it('preserves accented characters, em dashes, arrows, and symbols in Unicode mode', () => {
+      expect(sanitizePdfText('Café — naïve → 5 µm 🚀', true)).toBe('Café — naïve → 5 µm');
+    });
   });
 
   describe('formatPdfDate', () => {

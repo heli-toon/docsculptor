@@ -31,12 +31,25 @@ export interface PdfCoverPageOptions {
   author?: string;
   date: string;
   settings: PdfSettings;
+  /** Resolved jsPDF family names (embedded or built-in fallbacks). */
+  fonts?: {
+    body: string;
+    headings: string;
+  };
+  /** Whether embedded Unicode fonts are active for cover page text. */
+  unicode?: boolean;
 }
 
 export interface PdfRunningChromeOptions {
   title: string;
   date: string;
   settings: PdfSettings;
+  /** Resolved jsPDF family name for running chrome text. */
+  fonts?: {
+    body: string;
+  };
+  /** Whether an embedded Unicode font is active for header/footer text. */
+  unicode?: boolean;
 }
 
 function fitSingleLineText(pdf: PdfRenderTarget, text: string, maxWidth: number): string {
@@ -66,7 +79,7 @@ function formatPageNumberText(
  */
 export function renderPdfCoverPage(
   pdf: PdfRenderTarget,
-  { title, subtitle, author, date, settings }: PdfCoverPageOptions
+  { title, subtitle, author, date, settings, fonts, unicode = false }: PdfCoverPageOptions
 ): void {
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -76,8 +89,8 @@ export function renderPdfCoverPage(
   const bottom = Math.max(settings.margins.bottom, 20);
   const contentWidth = Math.max(40, pageWidth - left - right);
 
-  const headingFont = getPdfFontFamily(settings.fonts.headings, 'helvetica');
-  const bodyFont = getPdfFontFamily(settings.fonts.body, 'helvetica');
+  const headingFont = fonts?.headings ?? getPdfFontFamily(settings.fonts.headings, 'helvetica');
+  const bodyFont = fonts?.body ?? getPdfFontFamily(settings.fonts.body, 'helvetica');
 
   // Accent bar at top of cover page
   const accentY = top + Math.min(26, pageHeight * 0.09);
@@ -86,7 +99,7 @@ export function renderPdfCoverPage(
   pdf.rect(left, accentY, accentWidth, 2.2, 'F');
 
   // Document title
-  const safeTitle = sanitizePdfText(title) || 'Untitled Document';
+  const safeTitle = sanitizePdfText(title, unicode) || 'Untitled Document';
   const titleSize = Math.min(Math.max(settings.fontSize.headings * 1.15, 24), 34);
   const titleLineHeight = titleSize * 0.42;
   let cursorY = accentY + 18;
@@ -106,7 +119,7 @@ export function renderPdfCoverPage(
   }
 
   // Optional subtitle
-  const safeSubtitle = subtitle ? sanitizePdfText(subtitle) : '';
+  const safeSubtitle = subtitle ? sanitizePdfText(subtitle, unicode) : '';
   if (safeSubtitle && cursorY < maxContentY - 6) {
     cursorY += 4;
     const subtitleSize = Math.min(Math.max(settings.fontSize.body * 1.05, 13), 18);
@@ -130,8 +143,8 @@ export function renderPdfCoverPage(
   pdf.line(left, dividerY, pageWidth - right, dividerY);
 
   // Author and date block near bottom of cover page
-  const safeAuthor = author ? sanitizePdfText(author) : '';
-  const safeDate = sanitizePdfText(date);
+  const safeAuthor = author ? sanitizePdfText(author, unicode) : '';
+  const safeDate = sanitizePdfText(date, unicode);
   const metadataY = Math.max(dividerY + 10, pageHeight - bottom - (safeAuthor ? 12 : 6));
 
   if (safeAuthor) {
@@ -162,7 +175,7 @@ export function renderPdfCoverPage(
  */
 export function renderPdfRunningChrome(
   pdf: PdfRenderTarget,
-  { title, date, settings }: PdfRunningChromeOptions
+  { title, date, settings, fonts, unicode = false }: PdfRunningChromeOptions
 ): void {
   const hasHeader = settings.headerText.trim().length > 0;
   const hasFooter = settings.footerText.trim().length > 0;
@@ -181,7 +194,7 @@ export function renderPdfRunningChrome(
     return;
   }
 
-  const bodyFont = getPdfFontFamily(settings.fonts.body, 'helvetica');
+  const bodyFont = fonts?.body ?? getPdfFontFamily(settings.fonts.body, 'helvetica');
   const pageNumberPosition = settings.pageNumberPosition ?? 'bottom-right';
   const pageNumberStyle = settings.pageNumberStyle ?? 'simple';
 
@@ -220,7 +233,7 @@ export function renderPdfRunningChrome(
 
     // Render header text
     if (hasHeader) {
-      const resolvedHeader = sanitizePdfText(resolvePdfTokens(settings.headerText, tokenContext));
+      const resolvedHeader = sanitizePdfText(resolvePdfTokens(settings.headerText, tokenContext), unicode);
       if (resolvedHeader) {
         pdf.setFont(bodyFont, 'normal');
         pdf.setFontSize(9.5);
@@ -246,7 +259,7 @@ export function renderPdfRunningChrome(
     // Render footer text
     let stackedBottomCenterFooter = false;
     if (hasFooter) {
-      const resolvedFooter = sanitizePdfText(resolvePdfTokens(settings.footerText, tokenContext));
+      const resolvedFooter = sanitizePdfText(resolvePdfTokens(settings.footerText, tokenContext), unicode);
       if (resolvedFooter) {
         pdf.setFont(bodyFont, 'normal');
         pdf.setFontSize(9.5);

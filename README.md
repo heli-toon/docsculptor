@@ -114,9 +114,9 @@ yarn build
 - **Best for**: Documents with complex layouts, presentations
 
 #### Text PDF
-- **Pros**: Selectable text, smaller file size, faster generation
+- **Pros**: Selectable text, smaller file size, faster generation, embedded Unicode TTF fonts (Inter + metric-compatible Liberation families)
 - **Cons**: Simplified styling, emojis removed
-- **Best for**: Text-heavy documents, accessibility
+- **Best for**: Text-heavy documents, accessibility, multilingual or accented content
 
 ## 🔧 Configuration
 

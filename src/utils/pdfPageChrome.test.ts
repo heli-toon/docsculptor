@@ -113,4 +113,54 @@ describe('pdfPageChrome', () => {
     expect(pageNumCall).toBeDefined();
     expect(footerCall!.y).toBeLessThan(pageNumCall!.y);
   });
+
+  it('uses resolved embedded fonts and preserves Unicode on the cover page', () => {
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+    const textSpy = vi.spyOn(pdf, 'text');
+    const setFontSpy = vi.spyOn(pdf, 'setFont');
+
+    renderPdfCoverPage(pdf, {
+      title: 'Café Résumé — v2',
+      subtitle: 'Naïve façade → shipped',
+      author: 'Zoë Müller',
+      date: 'Dec 6, 2026',
+      settings: createSettings({ includeCoverPage: true }),
+      fonts: { body: 'Inter', headings: 'Inter' },
+      unicode: true,
+    });
+
+    const renderedTexts = textSpy.mock.calls.flatMap((call) =>
+      Array.isArray(call[0]) ? call[0] : [call[0]]
+    );
+
+    expect(setFontSpy).toHaveBeenCalledWith('Inter', 'bold');
+    expect(setFontSpy).toHaveBeenCalledWith('Inter', 'normal');
+    expect(renderedTexts).toContain('Café Résumé — v2');
+    expect(renderedTexts).toContain('Naïve façade → shipped');
+    expect(renderedTexts).toContain('Zoë Müller');
+  });
+
+  it('uses the resolved embedded font and preserves Unicode in running chrome', () => {
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+    const textSpy = vi.spyOn(pdf, 'text');
+    const setFontSpy = vi.spyOn(pdf, 'setFont');
+
+    renderPdfRunningChrome(pdf, {
+      title: 'Café — Résumé',
+      date: 'Dec 6, 2026',
+      settings: createSettings({
+        includeCoverPage: false,
+        includePageNumbers: false,
+        headerText: '{{title}} → final',
+        footerText: '',
+      }),
+      fonts: { body: 'Inter' },
+      unicode: true,
+    });
+
+    const renderedTexts = textSpy.mock.calls.map((call) => String(call[0]));
+
+    expect(setFontSpy).toHaveBeenCalledWith('Inter', 'normal');
+    expect(renderedTexts).toContain('Café — Résumé → final');
+  });
 });

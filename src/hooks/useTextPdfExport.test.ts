@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearEmbeddedFontCache } from '../utils/pdfFontEmbedding';
 import { DEFAULT_PDF_SETTINGS } from '../utils/settingsStorage';
 
 const {
@@ -17,6 +18,8 @@ const {
   splitTextToSizeMock,
   getTextWidthMock,
   linkMock,
+  addFileToVFSMock,
+  addFontMock,
   pageCalls,
 } = vi.hoisted(() => {
   const state = { currentPage: 1, totalPages: 1 };
@@ -45,6 +48,8 @@ const {
     splitTextToSizeMock: vi.fn((text: string) => [text]),
     getTextWidthMock: vi.fn((text: string) => text.length * 2),
     linkMock: vi.fn(),
+    addFileToVFSMock: vi.fn(),
+    addFontMock: vi.fn(),
     pageCalls: { state, calls },
   };
 });
@@ -74,10 +79,28 @@ vi.mock('jspdf', () => ({
     text = textMock;
     link = linkMock;
     save = saveMock;
+    addFileToVFS = addFileToVFSMock;
+    addFont = addFontMock;
   },
 }));
 
 import { useTextPdfExport } from './useTextPdfExport';
+
+beforeEach(() => {
+  clearEmbeddedFontCache();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new Error('font fetch disabled in test');
+    })
+  );
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('useTextPdfExport manual page breaks', () => {
   it('starts a new PDF page when encountering a page-break marker between sections', async () => {
@@ -182,5 +205,81 @@ describe('useTextPdfExport rich Markdown fallbacks', () => {
     expect(text).toContain('Footnotes');
     expect(text).toContain('Footnote detail.');
     expect(text).not.toContain('↩');
+  });
+});
+
+describe('useTextPdfExport embedded Unicode fonts', () => {
+  const resetExportState = () => {
+    pageCalls.state.currentPage = 1;
+    pageCalls.state.totalPages = 1;
+    pageCalls.calls.length = 0;
+    addPageMock.mockClear();
+    textMock.mockClear();
+    setFontMock.mockClear();
+    setFontSizeMock.mockClear();
+    saveMock.mockClear();
+    addFileToVFSMock.mockClear();
+    addFontMock.mockClear();
+  };
+
+  it('embeds Liberation TTF fonts and preserves accents, em dashes, and arrows', async () => {
+    resetExportState();
+    clearEmbeddedFontCache();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+      }))
+    );
+
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<h1>Café Résumé</h1><p>Naïve façade — 5 µm → done</p>',
+      'unicode',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const text = pageCalls.calls
+      .flatMap((call) => (Array.isArray(call.text) ? call.text : [call.text]))
+      .join('\n');
+
+    expect(addFontMock).toHaveBeenCalledWith(
+      'LiberationSans-Regular.ttf',
+      'LiberationSans',
+      'normal'
+    );
+    expect(setFontMock).toHaveBeenCalledWith('LiberationSans', 'normal');
+    expect(text).toContain('Café Résumé');
+    expect(text).toContain('Naïve façade — 5 µm → done');
+    expect(text).not.toContain('->');
+  });
+
+  it('falls back to WinAnsi-safe text when the embedded font cannot load', async () => {
+    resetExportState();
+    clearEmbeddedFontCache();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('offline');
+      })
+    );
+
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<p>Route → destination</p>',
+      'fallback',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const text = pageCalls.calls
+      .flatMap((call) => (Array.isArray(call.text) ? call.text : [call.text]))
+      .join('\n');
+
+    expect(setFontMock).toHaveBeenCalledWith('helvetica', 'normal');
+    expect(text).toContain('Route -> destination');
+    expect(addFontMock).not.toHaveBeenCalled();
   });
 });

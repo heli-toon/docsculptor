@@ -1,8 +1,8 @@
 import jsPDF from 'jspdf';
-import { getPdfFontFamily } from '../constants/fonts';
 import { CALLOUT_STYLES, getCalloutType } from '../constants/callouts';
 import type { PdfSettings } from '../types';
 import { isPageBreakElement } from '../utils/pageBreak';
+import { registerEmbeddedPdfFonts } from '../utils/pdfFontEmbedding';
 import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
@@ -31,9 +31,13 @@ export const useTextPdfExport = () => {
         }[settings.pageFormat]
       });
 
-      const bodyPdfFont = getPdfFontFamily(settings.fonts.body, 'helvetica');
-      const headingPdfFont = getPdfFontFamily(settings.fonts.headings, 'helvetica');
-      const codePdfFont = getPdfFontFamily(settings.fonts.code, 'courier');
+      const resolvedFonts = await registerEmbeddedPdfFonts(pdf, settings);
+      const bodyPdfFont = resolvedFonts.body;
+      const headingPdfFont = resolvedFonts.headings;
+      const codePdfFont = resolvedFonts.code;
+      const bodyUnicode = resolvedFonts.unicode.body;
+      const headingUnicode = resolvedFonts.unicode.headings;
+      const codeUnicode = resolvedFonts.unicode.code;
 
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
@@ -53,6 +57,8 @@ export const useTextPdfExport = () => {
           author: settings.coverAuthor,
           date: formattedDate,
           settings,
+          fonts: { body: bodyPdfFont, headings: headingPdfFont },
+          unicode: bodyUnicode,
         });
         pdf.addPage();
         yPosition = settings.margins.top;
@@ -80,61 +86,61 @@ export const useTextPdfExport = () => {
       };
 
       // Clean text function
-      const cleanText = (text: string, preserveSpacing = false): string => {
+      const cleanText = (text: string, preserveSpacing = false, unicode = false): string => {
         let cleaned = text
-          // Remove all emojis more aggressively - multiple passes
-          .replace(/[\u{1F000}-\u{1F9FF}]/gu, '') // All emoji blocks
-          .replace(/[\u{2600}-\u{27FF}]/gu, '') // Miscellaneous symbols
-          .replace(/[\u{FE00}-\u{FE0F}]/gu, '') // Variation selectors
-          .replace(/[\u{E000}-\u{F8FF}]/gu, '') // Private use area
-          .replace(/[\u{1F900}-\u{1FAFF}]/gu, '') // Extended symbols and pictographs
-          .replace(/[\u{2000}-\u{206F}]/gu, '') // General punctuation that might contain emoji modifiers
-          // Remove specific problematic characters
-          .replace(/[✨🎨💻🚀📱⚡🔥💡🎯📊🌟]/gu, '')
-          .replace(/\uFE0F/gu, '')
-          // Remove any remaining emoji-like characters
-          .replace(/[\u{1F100}-\u{1F1FF}]/gu, '') // Enclosed alphanumeric supplement
-          .replace(/[\u{1F200}-\u{1F2FF}]/gu, '') // Enclosed ideographic supplement
-          .replace(/[\u{1F300}-\u{1F5FF}]/gu, '') // Miscellaneous symbols and pictographs
-          .replace(/[\u{1F600}-\u{1F64F}]/gu, '') // Emoticons
-          .replace(/[\u{1F680}-\u{1F6FF}]/gu, '') // Transport and map symbols
-          .replace(/[\u{1F700}-\u{1F77F}]/gu, '') // Alchemical symbols
-          .replace(/[\u{1F780}-\u{1F7FF}]/gu, '') // Geometric shapes extended
-          .replace(/[\u{1F800}-\u{1F8FF}]/gu, '') // Supplemental arrows-C
-          // Replace arrows and special characters
-          .replace(/→/g, '->')
-          .replace(/←/g, '<-')
-          .replace(/↑/g, '^')
-          .replace(/↓/g, 'v')
-          .replace(/…/g, '...')
-          // Replace smart quotes
-          .replace(/[""]/g, '"')
-          .replace(/['']/g, "'")
-          // Remove zero-width characters
-          .replace(/[\u{200B}-\u{200D}]/gu, '')
-          .replace(/[\u{FEFF}]/gu, '');
+          // Remove pictographic emojis: embedded TTF families have no glyphs for them
+          .replace(/[\u{1F000}-\u{1FAFF}]/gu, '')
+          .replace(/[\u{FE00}-\u{FE0F}]/gu, '')
+          .replace(/[\u{E000}-\u{F8FF}]/gu, '')
+          .replace(/[\u{200B}-\u{200D}\u{FEFF}]/gu, '');
+
+        if (!unicode) {
+          cleaned = cleaned
+            .replace(/[\u{2600}-\u{27FF}]/gu, '') // Miscellaneous symbols
+            .replace(/[\u{1F900}-\u{1FAFF}]/gu, '') // Extended symbols and pictographs
+            .replace(/[\u{2000}-\u{206F}]/gu, '') // General punctuation that might contain emoji modifiers
+            .replace(/[✨🎨💻🚀📱⚡🔥💡🎯📊🌟]/gu, '')
+            // Replace arrows and special characters
+            .replace(/→/g, '->')
+            .replace(/←/g, '<-')
+            .replace(/↑/g, '^')
+            .replace(/↓/g, 'v')
+            .replace(/…/g, '...')
+            // Replace smart quotes
+            .replace(/[""]/g, '"')
+            .replace(/['']/g, "'");
+        }
 
         if (preserveSpacing) {
           // For code blocks, preserve spacing but still normalize line breaks
           cleaned = cleaned.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
         } else {
           // For regular text, normalize whitespace
-          cleaned = cleaned
-            .replace(/\s+/g, ' ')
-            .replace(/^[^\w\s<>]+/, '') // Remove non-word, non-space chars at start (keep < >)
-            .replace(/[^\w\s.!?;:,\-()<>]+$/, ''); // Remove non-word chars at end (keep punctuation and < >)
+          cleaned = cleaned.replace(/\s+/g, ' ');
+
+          // WinAnsi fonts cannot measure accented text reliably, so strip
+          // unsupported edge characters. Embedded Unicode fonts keep them.
+          if (!unicode) {
+            cleaned = cleaned
+              .replace(/^[^\w\s<>]+/, '') // Remove non-word, non-space chars at start (keep < >)
+              .replace(/[^\w\s.!?;:,\-()<>]+$/, ''); // Remove non-word chars at end (keep punctuation and < >)
+          }
         }
-        
+
         return cleaned.trim();
       };
 
       // Get clean text content while preserving HTML entities
-      const getCleanTextContent = (element: Element, preserveSpacing = false): string => {
+      const getCleanTextContent = (
+        element: Element,
+        preserveSpacing = false,
+        unicode = bodyUnicode
+      ): string => {
         // Create a temporary div to decode HTML entities properly
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = element.innerHTML;
         const textContent = tempDiv.textContent || tempDiv.innerText || '';
-        return cleanText(textContent, preserveSpacing);
+        return cleanText(textContent, preserveSpacing, unicode);
       };
 
       type PdfPosition = {
@@ -262,7 +268,7 @@ export const useTextPdfExport = () => {
           const palette = CALLOUT_STYLES[type];
           const titleElement = element.querySelector('.docsculptor-callout-title');
           const label = titleElement
-            ? getCleanTextContent(titleElement, false)
+            ? getCleanTextContent(titleElement, false, headingUnicode)
             : palette.label;
 
           yPosition += 4;
@@ -321,7 +327,7 @@ export const useTextPdfExport = () => {
           case 'h6': {
             const level = parseInt(tagName[1]);
             const fontSize = Math.max(settings.fontSize.headings - (level - 1) * 3, settings.fontSize.body + 2);
-            const text = getCleanTextContent(element, false);
+            const text = getCleanTextContent(element, false, headingUnicode);
             
             if (text.trim()) {
               yPosition += 5; // Reduced from 8
@@ -352,7 +358,7 @@ export const useTextPdfExport = () => {
           }
 
           case 'pre': {
-            const text = getCleanTextContent(element, true); // Preserve spacing for code
+            const text = getCleanTextContent(element, true, codeUnicode); // Preserve spacing for code
             const isMermaidBlock = element.querySelector('code.language-mermaid') !== null;
 
             if (text.trim()) {
@@ -566,6 +572,8 @@ export const useTextPdfExport = () => {
         title: documentTitle,
         date: formattedDate,
         settings,
+        fonts: { body: bodyPdfFont },
+        unicode: bodyUnicode,
       });
 
       // Save the PDF

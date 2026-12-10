@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import githubDarkThemeCss from 'highlight.js/styles/github-dark.min.css?raw';
 import { MM_TO_PX, getPageDimensionsMm } from '../constants/pageDimensions';
 import { CALLOUT_STYLES, type CalloutType } from '../constants/callouts';
 import type { PdfSettings } from '../types';
@@ -106,49 +107,6 @@ export const Preview: React.FC<PreviewProps> = ({
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
-    };
-  }, []);
-  useEffect(() => {
-    // Add syntax highlighting styles
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
-    link.id = 'highlight-theme-light';
-    document.head.appendChild(link);
-
-    const darkLink = document.createElement('link');
-    darkLink.rel = 'stylesheet';
-    darkLink.href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
-    darkLink.id = 'highlight-theme-dark';
-    document.head.appendChild(darkLink);
-
-    const syncHighlightTheme = () => {
-      const isDark = document.documentElement.classList.contains('dark');
-      link.disabled = isDark;
-      darkLink.disabled = !isDark;
-    };
-
-    syncHighlightTheme();
-
-    const observer = new MutationObserver(syncHighlightTheme);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-
-    // Add KaTeX styles for math rendering
-    const katexLink = document.createElement('link');
-    katexLink.rel = 'stylesheet';
-    katexLink.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css';
-    katexLink.id = 'katex-styles';
-    katexLink.crossOrigin = 'anonymous';
-    document.head.appendChild(katexLink);
-
-    return () => {
-      observer.disconnect();
-      document.getElementById('highlight-theme-light')?.remove();
-      document.getElementById('highlight-theme-dark')?.remove();
-      document.getElementById('katex-styles')?.remove();
     };
   }, []);
 
@@ -510,6 +468,11 @@ export const Preview: React.FC<PreviewProps> = ({
   return (
     <div ref={viewportRef} className="h-full overflow-auto relative scroll-smooth print-expand">
       <style>{dynamicStyles}</style>
+      {isDark && (
+        <style data-testid="highlight-theme-dark" data-highlight-theme="dark">
+          {githubDarkThemeCss}
+        </style>
+      )}
 
       {/* Preview quick actions bar */}
       <div

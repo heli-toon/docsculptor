@@ -92,14 +92,23 @@ export function resolvePdfTokens(template: string, context: PdfTokenContext): st
 
 /**
  * Normalizes text for jsPDF standard WinAnsi fonts while keeping common punctuation like `—`, `•`, and `©`.
+ *
+ * Pass `unicode = true` when an embedded Unicode-capable TTF font is active so
+ * accented characters, em dashes, arrows, and technical symbols are preserved.
  */
-export function sanitizePdfText(text: string): string {
-  return text
+export function sanitizePdfText(text: string, unicode = false): string {
+  const cleaned = text
     .replace(/[\u{1F000}-\u{1FAFF}]/gu, '')
-    .replace(/[\u{2600}-\u{27BF}]/gu, '')
     .replace(/[\u{FE00}-\u{FE0F}]/gu, '')
     .replace(/[\u{E000}-\u{F8FF}]/gu, '')
-    .replace(/[\u{200B}-\u{200D}\u{FEFF}]/gu, '')
+    .replace(/[\u{200B}-\u{200D}\u{FEFF}]/gu, '');
+
+  if (unicode) {
+    return cleaned.replace(/\s+/g, ' ').trim();
+  }
+
+  return cleaned
+    .replace(/[\u{2600}-\u{27BF}]/gu, '')
     .replace(/→/g, '->')
     .replace(/←/g, '<-')
     .replace(/↑/g, '^')

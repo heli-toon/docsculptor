@@ -24,10 +24,27 @@ describe('Preview component', () => {
     expect(styleTag?.textContent).toContain('.dark .preview-content hr');
     expect(styleTag?.textContent).toContain('border-top-color: #4b5563;');
 
-    const lightThemeLink = document.getElementById('highlight-theme-light') as HTMLLinkElement | null;
-    const darkThemeLink = document.getElementById('highlight-theme-dark') as HTMLLinkElement | null;
-    expect(lightThemeLink?.disabled).toBe(true);
-    expect(darkThemeLink?.disabled).toBe(false);
+    const darkThemeStyle = container.querySelector(
+      '[data-testid="highlight-theme-dark"]'
+    ) as HTMLStyleElement | null;
+    expect(darkThemeStyle).toBeInTheDocument();
+    expect(document.getElementById('highlight-theme-light')).toBeNull();
+    expect(document.getElementById('katex-styles')).toBeNull();
+  });
+
+  it('self-hosts preview assets without injecting external CDN links', () => {
+    document.documentElement.classList.remove('dark');
+
+    const { container } = render(
+      <Preview
+        content="<pre><code class='hljs language-ts'>const x = 1;</code></pre>"
+        isProcessing={false}
+        settings={DEFAULT_PDF_SETTINGS}
+      />
+    );
+
+    expect(container.querySelector('[data-testid="highlight-theme-dark"]')).toBeNull();
+    expect(document.querySelector('link[href*="cdn"]')).toBeNull();
   });
 
   it('injects callout, mermaid, and footnote styles into the preview stylesheet', () => {
