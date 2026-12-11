@@ -224,16 +224,16 @@ This roadmap breaks down the requested fixes, enhancements, and recommended next
 - `ideas.txt` prioritizes **Batch Processing** and **Export Format Expansion** as top high-impact milestones.
 
 ### Deliverables
-- [ ] **Multi-Format Single-Document Export:**
-  - [ ] Add an export format menu alongside **Export PDF** in `src/components/Toolbar.tsx` supporting:
-    - [ ] Standalone `.html` (with embedded theme styles, typography CSS, and KaTeX styles).
-    - [ ] Source `.md` download (especially useful after editing pasted or uploaded content).
-    - [ ] `.docx` export for Office compatibility.
-- [ ] **Multi-File Upload & Batch PDF Queue:**
-  - [ ] Update `src/components/FileUpload.tsx` to accept multiple `.md` / `.markdown` / `.html` files into a managed queue (add, reorder/remove, clear, and preview any queued item).
-  - [ ] Implement a batch export runner with per-file progress, error isolation (one bad file does not abort the batch), and duplicate filename deduplication.
-  - [ ] Package generated PDFs into a single downloadable `.zip` archive (e.g., using `jszip`).
+- [x] **Multi-Format Single-Document Export:**
+  - [x] Add an export format menu alongside **Export PDF** in `src/components/Toolbar.tsx` supporting:
+    - [x] Standalone `.html` (with embedded theme styles, typography CSS, and KaTeX styles).
+    - [x] Source `.md` download (especially useful after editing pasted or uploaded content).
+    - [x] `.docx` export for Office compatibility.
+- [x] **Multi-File Upload & Batch PDF Queue:**
+  - [x] Update `src/components/FileUpload.tsx` to accept multiple `.md` / `.markdown` / `.html` files into a managed queue (add, reorder/remove, clear, and preview any queued item).
+  - [x] Implement a batch export runner with per-file progress, error isolation (one bad file does not abort the batch), and duplicate filename deduplication.
+  - [x] Package generated PDFs into a single downloadable `.zip` archive (e.g., using `jszip`).
 
 ### Acceptance Check
-- [ ] Export a document as standalone `.html` and open it offline in a new browser tab to verify styling and math rendering are self-contained.
-- [ ] Drop 3+ Markdown files onto `FileUpload.tsx`, run batch export, and verify a `.zip` containing all uniquely named PDFs downloads cleanly with accurate progress reporting.
+- [x] Export a document as standalone `.html` and open it offline in a new browser tab to verify styling and math rendering are self-contained.
+- [x] Drop 3+ Markdown files onto `FileUpload.tsx`, run batch export, and verify a `.zip` containing all uniquely named PDFs downloads cleanly with accurate progress reporting.

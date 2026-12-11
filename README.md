@@ -14,6 +14,8 @@
 - **Dual Export Modes**: 
   - **Image PDF**: Pixel-perfect visual match to preview (larger file size)
   - **Text PDF**: Selectable text, smaller file size, faster export
+- **Multi-Format Export**: PDF plus standalone `.html`, source `.md`/`.html`, and Office-ready `.docx`
+- **Batch PDF Queue**: Upload multiple documents, reorder them, and download every PDF in one `.zip`
 - **Live Preview**: Real-time rendering with syntax highlighting
 - **Dark/Light Theme**: Automatic theme switching with system preference
 
@@ -90,10 +92,10 @@ yarn build
 
 ### Basic Workflow
 
-1. **Upload Document**: Drag and drop or click to select a Markdown or HTML file
-2. **Preview**: Review the rendered content in the live preview panel
+1. **Upload Document**: Drag and drop or click to select one or more Markdown/HTML files
+2. **Preview**: Review the rendered content in the live preview panel; use the batch queue to preview, reorder, or remove documents
 3. **Configure**: Adjust PDF settings in the settings panel (optional)
-4. **Export**: Click "Export PDF" to generate your document
+4. **Export**: Click "Export PDF" for the current document, use the adjacent format menu for standalone HTML, source, or `.docx`, or click **Batch Export PDFs** to download a zip of every queued document
 
 ### Supported File Formats
 
@@ -104,7 +106,10 @@ yarn build
 - `.htm` - HTML files
 
 #### Output Formats
-- `.pdf` - Portable Document Format
+- `.pdf` - Portable Document Format (single document or a `.zip` batch archive)
+- `.html` - Standalone page with embedded theme, typography, code highlighting, and KaTeX fonts for offline viewing
+- `.md` / `.html` - Editable source download matching the current document type
+- `.docx` - Office-compatible Word document
 
 ### Export Modes
 
@@ -191,6 +196,8 @@ $$
 - **PDF Generation**: 
   - html2pdf.js (Image PDF)
   - jsPDF (Text PDF)
+  - JSZip (batch archives)
+- **Document Export**: `docx` for Office-compatible Word files
 - **Theme Management**: CSS variables with system preference detection
 
 ### Project Structure
@@ -208,6 +215,7 @@ src/
 │   ├── useTextPdfExport.ts # Text PDF generation
 │   └── useTheme.ts      # Theme management
 ├── types/               # TypeScript definitions
+├── utils/               # Export, batch, storage, and formatting helpers
 └── App.tsx             # Main application component
 ```
 

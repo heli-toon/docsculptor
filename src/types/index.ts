@@ -15,6 +15,21 @@ export interface RecentDocument {
     lastModified: number;
     savedAt: number;
 }
+
+export type ExportFormat = 'pdf' | 'html' | 'markdown' | 'docx';
+
+export type BatchItemStatus = 'queued' | 'processing' | 'done' | 'error';
+
+export interface BatchItemUpdate {
+    status: BatchItemStatus;
+    progress?: number;
+    error?: string;
+}
+
+export interface BatchQueueEntry {
+    id: string;
+    file: MarkdownFile;
+}
   
 export interface PdfSettings {
     pageFormat: 'A4' | 'Letter' | 'Legal';

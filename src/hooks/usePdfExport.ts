@@ -4,6 +4,7 @@ import { useTextPdfExport } from './useTextPdfExport';
 import { getPageDimensionsMm } from '../constants/pageDimensions';
 import { CALLOUT_STYLES, getCalloutType } from '../constants/callouts';
 import type { PdfSettings } from '../types';
+import { downloadBlob } from '../utils/download';
 import { PAGE_BREAK_CLASS } from '../utils/pageBreak';
 import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
@@ -26,15 +27,17 @@ const ensureFontsLoaded = async (settings: PdfSettings): Promise<void> => {
 export const usePdfExport = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
-  const { exportTextToPdf } = useTextPdfExport();
+  const { exportTextToPdf, exportTextToPdfBlob } = useTextPdfExport();
 
   const exportImageToPdf = async (
     htmlContent: string,
     fileName: string,
-    settings: PdfSettings
-  ) => {
+    settings: PdfSettings,
+    output: 'save' | 'blob',
+    onProgress: (percent: number) => void
+  ): Promise<Blob | void> => {
     const sanitizedContent = sanitizeHtml(htmlContent);
-    setExportProgress(15);
+    onProgress(15);
     const renderedContent = await renderMermaidInHtml(sanitizedContent, {
       dark: false,
       fontFamily: settings.fonts.body,
@@ -267,7 +270,7 @@ export const usePdfExport = () => {
     element.style.padding = '20px';
     element.style.pageBreakInside = 'auto';
 
-    setExportProgress(30);
+    onProgress(30);
 
     const options = {
       margin: [settings.margins.top, settings.margins.right, settings.margins.bottom, settings.margins.left],
@@ -293,7 +296,7 @@ export const usePdfExport = () => {
       enableLinks: false
     };
 
-    setExportProgress(60);
+    onProgress(60);
 
     await ensureFontsLoaded(settings);
 
@@ -396,6 +399,12 @@ export const usePdfExport = () => {
       });
     });
 
+    if (output === 'blob') {
+      const blob = await worker.outputPdf('blob');
+      element.remove();
+      return blob;
+    }
+
     await worker.save();
     element.remove();
   };
@@ -414,7 +423,7 @@ export const usePdfExport = () => {
         await exportTextToPdf(htmlContent, fileName, settings);
         setExportProgress(100);
       } else {
-        await exportImageToPdf(htmlContent, fileName, settings);
+        await exportImageToPdf(htmlContent, fileName, settings, 'save', setExportProgress);
       }
     } catch (error) {
       console.error('Export failed:', error);
@@ -427,8 +436,45 @@ export const usePdfExport = () => {
     }
   };
 
+  const exportToPdfBlob = async (
+    htmlContent: string,
+    fileName: string,
+    settings: PdfSettings,
+    onProgress: (percent: number) => void = () => {}
+  ): Promise<Blob> => {
+    if (settings.exportMode === 'text') {
+      onProgress(50);
+      const blob = await exportTextToPdfBlob(htmlContent, fileName, settings);
+      onProgress(100);
+      return blob;
+    }
+
+    const blob = await exportImageToPdf(
+      htmlContent,
+      fileName,
+      settings,
+      'blob',
+      onProgress
+    );
+    if (!blob) {
+      throw new Error('PDF generation did not return a blob');
+    }
+    return blob;
+  };
+
+  const downloadPdf = async (
+    htmlContent: string,
+    fileName: string,
+    settings: PdfSettings
+  ) => {
+    const blob = await exportToPdfBlob(htmlContent, fileName, settings);
+    downloadBlob(blob, `${fileName}.pdf`);
+  };
+
   return {
     exportToPdf,
+    exportToPdfBlob,
+    downloadPdf,
     isExporting,
     exportProgress
   };

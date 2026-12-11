@@ -50,6 +50,7 @@ declare module 'html2pdf.js' {
     };
     pagebreak?: {
       mode?: string[];
+      before?: string;
     };
   }
 
@@ -72,6 +73,8 @@ declare module 'html2pdf.js' {
     then(callback: (container: HTMLElement) => void): Html2PdfWorker;
     save(filename?: string): Promise<void>;
     output(type: string, options?: Record<string, unknown>): unknown;
+    outputPdf(type: 'blob', options?: Record<string, unknown>): Promise<Blob>;
+    outputPdf(type: string, options?: Record<string, unknown>): Promise<unknown>;
   }
 
   function html2pdf(): Html2PdfWorker;

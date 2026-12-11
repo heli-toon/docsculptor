@@ -8,7 +8,7 @@ import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChro
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 export const useTextPdfExport = () => {
-  const exportTextToPdf = async (
+  const generateTextPdf = async (
     htmlContent: string,
     fileName: string,
     settings: PdfSettings
@@ -577,7 +577,7 @@ export const useTextPdfExport = () => {
       });
 
       // Save the PDF
-      pdf.save(`${fileName}.pdf`);
+      return { pdf, fileName };
 
     } finally {
       // Clean up
@@ -585,5 +585,23 @@ export const useTextPdfExport = () => {
     }
   };
 
-  return { exportTextToPdf };
+  const exportTextToPdf = async (
+    htmlContent: string,
+    fileName: string,
+    settings: PdfSettings
+  ) => {
+    const { pdf, fileName: outputName } = await generateTextPdf(htmlContent, fileName, settings);
+    pdf.save(`${outputName}.pdf`);
+  };
+
+  const exportTextToPdfBlob = async (
+    htmlContent: string,
+    fileName: string,
+    settings: PdfSettings
+  ): Promise<Blob> => {
+    const { pdf } = await generateTextPdf(htmlContent, fileName, settings);
+    return pdf.output('blob') as Blob;
+  };
+
+  return { exportTextToPdf, exportTextToPdfBlob };
 };

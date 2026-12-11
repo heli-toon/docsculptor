@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useHotkey } from '@tanstack/react-hotkeys';
-import { FileUpload } from './components/FileUpload';
+import { FileUpload, type BatchExportHandlers, type BatchExportOutcome } from './components/FileUpload';
 import { Preview } from './components/Preview';
 import { Settings } from './components/Settings';
 import { Toolbar } from './components/Toolbar';
@@ -11,6 +11,11 @@ import { useMarkdown } from './hooks/useMarkdown';
 import { usePdfExport } from './hooks/usePdfExport';
 import { useToast } from './hooks/useToast';
 import { inferFileName, sanitizeFileBaseName } from './utils/inferFileName';
+import { runBatchPdfExport } from './utils/batchExport';
+import { downloadBlob, downloadText } from './utils/download';
+import { generateDocxBlob } from './utils/htmlToDocx';
+import { resolveDocumentTitle } from './utils/pdfTokens';
+import { buildStandaloneHtml } from './utils/standaloneHtml';
 import {
   clearDraft,
   clearRecentDocuments,
@@ -29,7 +34,13 @@ import {
   mergePdfSettings,
   savePdfSettings,
 } from './utils/settingsStorage';
-import type { MarkdownFile, PdfSettings, RecentDocument } from './types';
+import type {
+  BatchQueueEntry,
+  ExportFormat,
+  MarkdownFile,
+  PdfSettings,
+  RecentDocument,
+} from './types';
 
 const AUTO_SAVE_DEBOUNCE_MS = 800;
 
@@ -62,7 +73,7 @@ function getInitialStudioState(): {
 function App() {
   useTheme();
   const { processedHtml, isProcessing, processMarkdown, clearProcessedHtml } = useMarkdown();
-  const { exportToPdf, isExporting, exportProgress } = usePdfExport();
+  const { exportToPdf, exportToPdfBlob, isExporting, exportProgress } = usePdfExport();
   const { toasts, showToast, dismissToast } = useToast();
 
   const [initialState] = useState(getInitialStudioState);
@@ -316,13 +327,17 @@ function App() {
     });
   }, [showToast]);
 
+  const getExportBaseName = useCallback(() => {
+    const strippedName = currentFile
+      ? currentFile.name.replace(/\.(md|markdown|html|htm)$/i, '')
+      : 'document';
+    return sanitizeFileBaseName(strippedName, 'document');
+  }, [currentFile]);
+
   const handleExport = useCallback(async () => {
     if (!processedHtml) return;
     try {
-      const strippedName = currentFile
-        ? currentFile.name.replace(/\.(md|markdown|html|htm)$/i, '')
-        : 'document';
-      const fileName = sanitizeFileBaseName(strippedName, 'document');
+      const fileName = getExportBaseName();
       await exportToPdf(processedHtml, fileName, settings);
       showToast({
         variant: 'success',
@@ -337,7 +352,140 @@ function App() {
         description: 'Check your document content or try switching export mode.',
       });
     }
-  }, [processedHtml, currentFile, exportToPdf, settings, showToast]);
+  }, [processedHtml, getExportBaseName, exportToPdf, settings, showToast]);
+
+  const handleExportHtml = useCallback(async () => {
+    if (!processedHtml) return;
+    const fileName = getExportBaseName();
+
+    try {
+      const html = await buildStandaloneHtml({
+        title: resolveDocumentTitle(processedHtml, fileName, settings.coverTitle),
+        htmlContent: processedHtml,
+        settings,
+      });
+      downloadText(html, `${fileName}.html`, 'text/html;charset=utf-8');
+      showToast({
+        variant: 'success',
+        title: 'Standalone HTML exported',
+        description: `Downloaded ${fileName}.html with embedded styles and fonts.`,
+      });
+    } catch (error) {
+      console.error('HTML export failed:', error);
+      showToast({
+        variant: 'error',
+        title: 'HTML export failed',
+        description: 'Could not assemble the standalone HTML document.',
+      });
+    }
+  }, [processedHtml, getExportBaseName, settings, showToast]);
+
+  const handleExportDocx = useCallback(async () => {
+    if (!processedHtml) return;
+    const fileName = getExportBaseName();
+
+    try {
+      const blob = await generateDocxBlob(processedHtml, fileName, settings);
+      downloadBlob(blob, `${fileName}.docx`);
+      showToast({
+        variant: 'success',
+        title: 'Word document exported',
+        description: `Downloaded ${fileName}.docx`,
+      });
+    } catch (error) {
+      console.error('DOCX export failed:', error);
+      showToast({
+        variant: 'error',
+        title: 'Word export failed',
+        description: 'Could not convert this document to .docx.',
+      });
+    }
+  }, [processedHtml, getExportBaseName, settings, showToast]);
+
+  const handleExportSource = useCallback(() => {
+    if (!currentFile?.content.trim()) {
+      showToast({
+        variant: 'info',
+        title: 'No source document',
+        description: 'Upload or write a document before downloading its source.',
+      });
+      return;
+    }
+
+    const extension = currentFile.type === 'markdown' ? 'md' : 'html';
+    const fileName = getExportBaseName();
+    downloadText(
+      currentFile.content,
+      `${fileName}.${extension}`,
+      currentFile.type === 'markdown'
+        ? 'text/markdown;charset=utf-8'
+        : 'text/html;charset=utf-8'
+    );
+    showToast({
+      variant: 'success',
+      title: 'Source exported',
+      description: `Downloaded ${fileName}.${extension}`,
+    });
+  }, [currentFile, getExportBaseName, showToast]);
+
+  const handleExportFormat = useCallback(
+    (format: ExportFormat) => {
+      if (format === 'pdf') {
+        void handleExport();
+      } else if (format === 'html') {
+        void handleExportHtml();
+      } else if (format === 'markdown') {
+        handleExportSource();
+      } else if (format === 'docx') {
+        void handleExportDocx();
+      }
+    },
+    [handleExport, handleExportDocx, handleExportHtml, handleExportSource]
+  );
+
+  const handleBatchExport = useCallback(
+    async (
+      entries: BatchQueueEntry[],
+      handlers: BatchExportHandlers
+    ): Promise<BatchExportOutcome> => {
+      const result = await runBatchPdfExport(
+        entries.map((entry) => entry.file),
+        settings,
+        exportToPdfBlob,
+        {
+          onItemUpdate: (index, update) => {
+            const entry = entries[index];
+            if (entry) handlers.onItemUpdate(entry.id, update);
+          },
+          onProgress: handlers.onProgress,
+        }
+      );
+
+      if (result.zipBlob) {
+        downloadBlob(result.zipBlob, result.zipFileName);
+      }
+
+      if (result.failed.length > 0) {
+        showToast({
+          variant: result.succeeded.length > 0 ? 'info' : 'error',
+          title: `${result.succeeded.length} of ${entries.length} PDFs exported`,
+          description: result.failed.map((failure) => failure.fileName).join(', '),
+        });
+      } else {
+        showToast({
+          variant: 'success',
+          title: 'Batch export complete',
+          description: `Downloaded ${result.zipFileName} with ${result.succeeded.length} PDFs.`,
+        });
+      }
+
+      return {
+        succeeded: result.succeeded.length,
+        failed: result.failed.length,
+      };
+    },
+    [exportToPdfBlob, settings, showToast]
+  );
 
   const handleSettingsToggle = useCallback(() => {
     setSettingsOpen((prev) => !prev);
@@ -420,6 +568,7 @@ function App() {
       <Toolbar
         currentFile={currentFile}
         onExport={handleExport}
+        onExportFormat={handleExportFormat}
         onRenameFile={handleRenameFile}
         onSettingsToggle={handleSettingsToggle}
         isExporting={isExporting}
@@ -458,6 +607,8 @@ function App() {
                 <FileUpload
                   onFileSelect={handleFileSelect}
                   currentFile={currentFile}
+                  onBatchExport={handleBatchExport}
+                  onNotify={showToast}
                 />
                 <div className="mt-6">
                   <PasteInput
