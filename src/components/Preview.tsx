@@ -116,6 +116,17 @@ export const Preview: React.FC<PreviewProps> = ({
         font-family: ${settings.fonts.body};
         font-size: ${settings.fontSize.body}px;
         line-height: 1.6;
+        color: #1f2937;
+        overflow-wrap: break-word;
+      }
+      .dark .preview-content {
+        color: #e5e7eb;
+      }
+      .preview-content > :first-child {
+        margin-top: 0;
+      }
+      .preview-content > :last-child {
+        margin-bottom: 0;
       }
       .preview-content h1, 
       .preview-content h2, 
@@ -126,8 +137,18 @@ export const Preview: React.FC<PreviewProps> = ({
         font-family: ${settings.fonts.headings};
         font-weight: 700;
         letter-spacing: -0.025em;
+        line-height: 1.25;
+        color: #111827;
         margin-top: 2em;
         margin-bottom: 0.8em;
+      }
+      .dark .preview-content h1,
+      .dark .preview-content h2,
+      .dark .preview-content h3,
+      .dark .preview-content h4,
+      .dark .preview-content h5,
+      .dark .preview-content h6 {
+        color: #f9fafb;
       }
       .preview-content h1 { 
         font-size: ${settings.fontSize.headings}px; 
@@ -137,8 +158,146 @@ export const Preview: React.FC<PreviewProps> = ({
       .dark .preview-content h1 {
         border-bottom-color: #4b5563;
       }
-      .preview-content h2 { font-size: ${settings.fontSize.headings * 0.85}px; }
-      .preview-content h3 { font-size: ${settings.fontSize.headings * 0.75}px; }
+      .preview-content h2 { font-size: ${settings.fontSize.headings * 0.88}px; }
+      .preview-content h3 { font-size: ${settings.fontSize.headings * 0.78}px; }
+      .preview-content h4 {
+        font-size: ${Math.max(settings.fontSize.body * 1.2, settings.fontSize.headings * 0.68)}px;
+        margin-top: 1.8em;
+      }
+      .preview-content h5 {
+        font-size: ${Math.max(settings.fontSize.body * 1.08, settings.fontSize.headings * 0.6)}px;
+        font-weight: 600;
+        margin-top: 1.6em;
+      }
+      .preview-content h6 {
+        font-size: ${Math.max(settings.fontSize.body, settings.fontSize.headings * 0.54)}px;
+        font-weight: 600;
+        letter-spacing: 0;
+        margin-top: 1.4em;
+      }
+
+      /* Body copy */
+      .preview-content p {
+        margin: 0.85em 0;
+      }
+      .preview-content strong {
+        font-weight: 700;
+      }
+
+      /* Lists */
+      .preview-content ul,
+      .preview-content ol {
+        margin: 0.9em 0 1.3em;
+        padding-left: 1.75em;
+      }
+      .preview-content ul {
+        list-style: disc outside;
+      }
+      .preview-content ol {
+        list-style: decimal outside;
+      }
+      .preview-content ul ul {
+        list-style-type: circle;
+      }
+      .preview-content ul ul ul {
+        list-style-type: square;
+      }
+      .preview-content li {
+        margin: 0.3em 0;
+        padding-left: 0.1em;
+      }
+      .preview-content li > p {
+        margin: 0.35em 0;
+      }
+      .preview-content li > ul,
+      .preview-content li > ol {
+        margin: 0.3em 0 0.5em;
+        padding-left: 1.5em;
+      }
+
+      /* GFM task lists */
+      .preview-content .contains-task-list {
+        padding-left: 0.35em;
+        list-style: none;
+      }
+      .preview-content .contains-task-list .contains-task-list {
+        margin: 0.25em 0 0.35em;
+        padding-left: 1.5em;
+      }
+      .preview-content .task-list-item {
+        position: relative;
+        margin: 0.3em 0;
+        padding-left: 1.65em;
+        list-style: none;
+      }
+      .preview-content .task-list-item > input[type="checkbox"] {
+        position: absolute;
+        top: 0.35em;
+        left: 0;
+        width: 1em;
+        height: 1em;
+        margin: 0;
+        accent-color: #2563eb;
+      }
+      .preview-content .task-list-item:has(> input[type="checkbox"]:checked) {
+        color: #6b7280;
+      }
+      .dark .preview-content .task-list-item:has(> input[type="checkbox"]:checked) {
+        color: #9ca3af;
+      }
+
+      /* Blockquotes */
+      .preview-content blockquote {
+        margin: 1.6em 0;
+        padding: 0.85em 1.15em;
+        border-left: 4px solid #3b82f6;
+        border-radius: 0 0.5rem 0.5rem 0;
+        background-color: #eff6ff;
+        color: #374151;
+        font-style: normal;
+        quotes: none;
+      }
+      .preview-content blockquote > :first-child {
+        margin-top: 0;
+      }
+      .preview-content blockquote > :last-child {
+        margin-bottom: 0;
+      }
+      .preview-content blockquote p {
+        margin: 0.5em 0;
+      }
+      .preview-content blockquote blockquote {
+        margin: 0.9em 0 0;
+        border-left-color: #60a5fa;
+        background-color: rgba(219, 234, 254, 0.65);
+      }
+      .dark .preview-content blockquote {
+        border-left-color: #60a5fa;
+        background-color: rgba(30, 58, 138, 0.22);
+        color: #e5e7eb;
+      }
+      .dark .preview-content blockquote blockquote {
+        background-color: rgba(30, 58, 138, 0.35);
+      }
+
+      /* Links */
+      .preview-content a {
+        color: #2563eb;
+        font-weight: 500;
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 2px;
+      }
+      .preview-content a:hover {
+        color: #1d4ed8;
+        text-decoration-thickness: 2px;
+      }
+      .dark .preview-content a {
+        color: #60a5fa;
+      }
+      .dark .preview-content a:hover {
+        color: #93c5fd;
+      }
 
       .preview-content hr {
         border: 0;
@@ -300,9 +459,49 @@ export const Preview: React.FC<PreviewProps> = ({
         text-decoration: none;
       }
       
-      .preview-content code, .preview-content pre {
+      .preview-content code,
+      .preview-content pre {
         font-family: ${settings.fonts.code};
         font-size: ${settings.fontSize.code}px;
+      }
+
+      /* Inline code chips */
+      .preview-content code {
+        padding: 0.15em 0.35em;
+        border: 1px solid #dbeafe;
+        border-radius: 0.3rem;
+        background-color: #eff6ff;
+        color: #1e40af;
+        white-space: break-spaces;
+      }
+      .dark .preview-content code {
+        border-color: #1e3a8a;
+        background-color: rgba(30, 58, 138, 0.35);
+        color: #bfdbfe;
+      }
+
+      /* Fenced code panels */
+      .preview-content pre {
+        margin: 1.5em 0;
+        padding: 1em 1.15em;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        background-color: #f8fafc;
+        line-height: 1.55;
+        overflow-x: auto;
+      }
+      .dark .preview-content pre {
+        border-color: #1f2937;
+        background-color: #0f172a;
+      }
+      .preview-content pre code,
+      .preview-content pre code.hljs {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: inherit;
+        white-space: pre;
       }
 
       /* Clean Table Styling - Matches PDF export better */
@@ -451,16 +650,9 @@ export const Preview: React.FC<PreviewProps> = ({
     );
   }
 
-  const previewProseClassName = `preview-content prose prose-lg dark:prose-invert max-w-none ${
+  const previewContentClassName = `preview-content max-w-none ${
     pageView ? 'p-0' : 'p-8 lg:p-12'
-  }
-                   prose-headings:text-gray-900 dark:prose-headings:text-gray-100
-                   prose-p:text-gray-700 dark:prose-p:text-gray-300
-                   prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:no-underline hover:prose-a:underline
-                   prose-code:text-blue-600 dark:prose-code:text-blue-400 prose-code:bg-blue-50 dark:prose-code:bg-blue-900/30 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none
-                   prose-pre:bg-gray-50 dark:prose-pre:bg-gray-900/50 prose-pre:border prose-pre:border-gray-200 dark:prose-pre:border-gray-800 prose-pre:rounded-xl
-                   prose-blockquote:border-l-4 prose-blockquote:border-blue-500 prose-blockquote:bg-blue-50/50 dark:prose-blockquote:bg-blue-900/10 prose-blockquote:py-1 prose-blockquote:rounded-r-lg
-                   prose-img:rounded-xl prose-img:shadow-lg`;
+  }`;
 
   const scaledHeightPx = Math.round(Math.max(pageMinHeightPx, sheetHeight) * pageScale);
   const scaledWidthPx = Math.round(pageWidthPx * pageScale);
@@ -570,7 +762,7 @@ export const Preview: React.FC<PreviewProps> = ({
               }}
             >
               <div
-                className={previewProseClassName}
+                className={previewContentClassName}
                 dangerouslySetInnerHTML={{ __html: displayHtml }}
               />
             </div>
@@ -578,7 +770,7 @@ export const Preview: React.FC<PreviewProps> = ({
         </div>
       ) : (
         <div
-          className={previewProseClassName}
+          className={previewContentClassName}
           dangerouslySetInnerHTML={{ __html: displayHtml }}
         />
       )}

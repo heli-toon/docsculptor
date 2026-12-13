@@ -13,15 +13,15 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - Heading sizing in `Preview.tsx` only defines `h1`, `h2`, and `h3`; `h4`, `h5`, and `h6` inherit the body size (H4 is currently the same 14px as body text).
 
 ### Deliverables
-- [ ] Register the typography plugin in `src/index.css` (`@plugin "@tailwindcss/typography";`) or replace the inert `prose` utility classes with explicit `.preview-content` rules.
-- [ ] Explicitly style `ul`, `ol`, `li`, and nested lists in the preview: visible `disc`/`decimal` markers, correct `padding-left`, indentation per nesting depth, and compact margins.
-- [ ] Add GFM task-list styling (checkbox alignment, no bullet marker, completed-item styling) for `- [ ]` / `- [x]`.
-- [ ] Style blockquotes with a visible left border, tinted background, horizontal padding, and spacing.
-- [ ] Style links with accent color and underline/hover treatment in both light and dark modes.
-- [ ] Style inline code with background, padding, radius, and readable code color.
-- [ ] Style fenced `pre` blocks with background, border, radius, padding, and horizontal overflow handling.
-- [ ] Add distinct `h4`, `h5`, and `h6` font sizes/weights/margins so the full heading hierarchy is visible.
-- [ ] Confirm no dark-mode regressions for the new list, blockquote, link, and code styles.
+- [x] Register the typography plugin in `src/index.css` (`@plugin "@tailwindcss/typography";`) or replace the inert `prose` utility classes with explicit `.preview-content` rules.
+- [x] Explicitly style `ul`, `ol`, `li`, and nested lists in the preview: visible `disc`/`decimal` markers, correct `padding-left`, indentation per nesting depth, and compact margins.
+- [x] Add GFM task-list styling (checkbox alignment, no bullet marker, completed-item styling) for `- [ ]` / `- [x]`.
+- [x] Style blockquotes with a visible left border, tinted background, horizontal padding, and spacing.
+- [x] Style links with accent color and underline/hover treatment in both light and dark modes.
+- [x] Style inline code with background, padding, radius, and readable code color.
+- [x] Style fenced `pre` blocks with background, border, radius, padding, and horizontal overflow handling.
+- [x] Add distinct `h4`, `h5`, and `h6` font sizes/weights/margins so the full heading hierarchy is visible.
+- [x] Confirm no dark-mode regressions for the new list, blockquote, link, and code styles.
 
 ### Acceptance Check
 - [ ] Open `showcase.md` in the live preview and confirm Sections 3, 6, 14, 16, and 18 show bullets/numbers with correct nesting, blockquotes have a left accent bar, links are blue/underlined, inline code has a chip background, and code blocks have a distinguishable panel.

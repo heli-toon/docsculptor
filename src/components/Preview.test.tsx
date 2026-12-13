@@ -69,6 +69,75 @@ describe('Preview component', () => {
     expect(styleTag?.textContent).toContain('.preview-content .footnotes');
   });
 
+  it('renders markdown typography with explicit preview styles', () => {
+    const { container } = render(
+      <Preview
+        content={
+          '<ul><li>One<ul><li>Nested</li></ul></li></ul>' +
+          '<ol><li>First</li></ol>' +
+          '<blockquote><p>Quote</p></blockquote>' +
+          '<p><a href="https://example.com">Link</a> and <code>inline()</code></p>' +
+          '<pre><code class="hljs">const x = 1;</code></pre>' +
+          '<h1>H1</h1><h2>H2</h2><h3>H3</h3><h4>H4</h4><h5>H5</h5><h6>H6</h6>'
+        }
+        isProcessing={false}
+        settings={DEFAULT_PDF_SETTINGS}
+      />
+    );
+
+    const contentRoot = container.querySelector('.preview-content');
+    expect(contentRoot).toBeInTheDocument();
+    expect(contentRoot).not.toHaveClass('prose');
+    expect(contentRoot).not.toHaveClass('prose-lg');
+
+    const styleText = container.querySelector('style')?.textContent ?? '';
+    expect(styleText).toContain('.preview-content ul {');
+    expect(styleText).toContain('list-style: disc outside;');
+    expect(styleText).toContain('.preview-content ol {');
+    expect(styleText).toContain('list-style: decimal outside;');
+    expect(styleText).toContain('.preview-content .task-list-item');
+    expect(styleText).toContain('.preview-content blockquote {');
+    expect(styleText).toContain('border-left: 4px solid #3b82f6;');
+    expect(styleText).toContain('.preview-content a {');
+    expect(styleText).toContain('text-decoration: underline;');
+    expect(styleText).toContain('.preview-content code {');
+    expect(styleText).toContain('background-color: #eff6ff;');
+    expect(styleText).toContain('.preview-content pre {');
+    expect(styleText).toContain('border-radius: 0.75rem;');
+    expect(styleText).toContain('.dark .preview-content blockquote');
+    expect(styleText).toContain('.dark .preview-content a');
+    expect(styleText).toContain('.dark .preview-content code');
+  });
+
+  it('defines a distinct size and weight for every heading level', () => {
+    const { container } = render(
+      <Preview
+        content="<h1>H1</h1><h2>H2</h2><h3>H3</h3><h4>H4</h4><h5>H5</h5><h6>H6</h6>"
+        isProcessing={false}
+        settings={DEFAULT_PDF_SETTINGS}
+      />
+    );
+
+    const styleText = container.querySelector('style')?.textContent ?? '';
+    const h1Size = DEFAULT_PDF_SETTINGS.fontSize.headings;
+    const expectedSizes = [
+      h1Size,
+      h1Size * 0.88,
+      h1Size * 0.78,
+      Math.max(DEFAULT_PDF_SETTINGS.fontSize.body * 1.2, h1Size * 0.68),
+      Math.max(DEFAULT_PDF_SETTINGS.fontSize.body * 1.08, h1Size * 0.6),
+      Math.max(DEFAULT_PDF_SETTINGS.fontSize.body, h1Size * 0.54),
+    ];
+
+    expectedSizes.forEach((size, index) => {
+      expect(styleText).toContain(`.preview-content h${index + 1} {`);
+      expect(styleText).toContain(`font-size: ${size}px;`);
+    });
+
+    expect(styleText).toContain('.preview-content h5 {');
+    expect(styleText).toContain('font-weight: 600;');
+  });
+
   it('injects configured body, heading, and code fonts into preview styles', () => {
     const { container } = render(
       <Preview
