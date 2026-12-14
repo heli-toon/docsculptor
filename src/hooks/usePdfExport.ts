@@ -10,6 +10,11 @@ import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { renderMermaidInHtml } from '../utils/mermaid';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
+import { buildImageExportStyles } from '../styles/previewContentStyles';
+import {
+  applyImageExportListStyles,
+  applyImageExportTypography,
+} from '../utils/imageExportStyling';
 
 const ensureFontsLoaded = async (settings: PdfSettings): Promise<void> => {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
@@ -43,7 +48,14 @@ export const usePdfExport = () => {
       fontFamily: settings.fonts.body,
     });
 
+    // Share the preview stylesheet with the export so both render identically.
+    const exportStyles = document.createElement('style');
+    exportStyles.setAttribute('data-docsculptor-export-style', 'true');
+    exportStyles.textContent = buildImageExportStyles(settings);
+    document.head.appendChild(exportStyles);
+
     const element = document.createElement('div');
+    element.className = 'preview-content';
     element.innerHTML = renderedContent;
     element.style.fontFamily = settings.fonts.body;
     element.style.fontSize = `${settings.fontSize.body}px`;
@@ -52,36 +64,7 @@ export const usePdfExport = () => {
     element.style.maxWidth = '100%';
     element.style.wordWrap = 'break-word';
 
-    // Apply heading styles
-    const headings = element.querySelectorAll('h1, h2, h3, h4, h5, h6');
-    headings.forEach((heading) => {
-      (heading as HTMLElement).style.fontFamily = settings.fonts.headings;
-      (heading as HTMLElement).style.fontSize = `${settings.fontSize.headings}px`;
-      (heading as HTMLElement).style.fontWeight = '600';
-      (heading as HTMLElement).style.marginTop = '1.5em';
-      (heading as HTMLElement).style.marginBottom = '0.5em';
-    });
-
-    // Apply code styles
-    const preElements = element.querySelectorAll('pre');
-    preElements.forEach((pre) => {
-      (pre as HTMLElement).style.fontFamily = settings.fonts.code;
-      (pre as HTMLElement).style.fontSize = `${settings.fontSize.code}px`;
-      (pre as HTMLElement).style.marginTop = '1.5em';
-      (pre as HTMLElement).style.marginBottom = '1.5em';
-      (pre as HTMLElement).style.display = 'block';
-      (pre as HTMLElement).style.pageBreakInside = 'avoid';
-    });
-
-    // Apply inline code styles (no extra margin)
-    const inlineCodeElements = element.querySelectorAll('code:not(pre code)');
-    inlineCodeElements.forEach((code) => {
-      (code as HTMLElement).style.fontFamily = settings.fonts.code;
-      (code as HTMLElement).style.fontSize = `${settings.fontSize.code}px`;
-      (code as HTMLElement).style.marginTop = '0';
-      (code as HTMLElement).style.marginBottom = '0';
-      (code as HTMLElement).style.display = 'inline';
-    });
+    applyImageExportTypography(element, settings);
 
     // Add extra margin for horizontal rules
     const hrElements = element.querySelectorAll('hr');
@@ -266,6 +249,10 @@ export const usePdfExport = () => {
       });
     });
 
+    // html2canvas cannot paint ::marker, so inject real bullet/number markers
+    // (and visible task-list checkboxes) after all list padding is finalised.
+    applyImageExportListStyles(element);
+
     // Add padding to prevent cutoff
     element.style.padding = '20px';
     element.style.pageBreakInside = 'auto';
@@ -324,89 +311,91 @@ export const usePdfExport = () => {
     const innerWidth = pageWidth - settings.margins.left - settings.margins.right;
     const innerHeight = pageHeight - settings.margins.top - settings.margins.bottom;
 
-    const worker = html2pdf().from(element).set(options).toContainer()
-      .get('container')
-      .then((container: HTMLElement) => {
-        const containerRect = container.getBoundingClientRect();
-        const scale = innerWidth / containerRect.width;
-        const getPosition = (rect: DOMRect) => {
-          const top = (rect.top - containerRect.top) * scale;
-          return {
-            left: settings.margins.left + (rect.left - containerRect.left) * scale,
-            top: settings.margins.top + top % innerHeight,
-            page: Math.floor(top / innerHeight) + 1,
-            width: rect.width * scale,
-            height: rect.height * scale
+    try {
+      const worker = html2pdf().from(element).set(options).toContainer()
+        .get('container')
+        .then((container: HTMLElement) => {
+          const containerRect = container.getBoundingClientRect();
+          const scale = innerWidth / containerRect.width;
+          const getPosition = (rect: DOMRect) => {
+            const top = (rect.top - containerRect.top) * scale;
+            return {
+              left: settings.margins.left + (rect.left - containerRect.left) * scale,
+              top: settings.margins.top + top % innerHeight,
+              page: Math.floor(top / innerHeight) + 1,
+              width: rect.width * scale,
+              height: rect.height * scale
+            };
           };
-        };
 
-        container.querySelectorAll('a').forEach((anchor) => {
-          const href = anchor.getAttribute('href');
-          if (!href) return;
+          container.querySelectorAll('a').forEach((anchor) => {
+            const href = anchor.getAttribute('href');
+            if (!href) return;
 
-          const targetId = href.startsWith('#') ? href.slice(1) : null;
-          const target = targetId ? container.querySelector(`#${CSS.escape(targetId)}`) : null;
-          const targetPosition = target
-            ? getPosition(target.getBoundingClientRect())
-            : undefined;
+            const targetId = href.startsWith('#') ? href.slice(1) : null;
+            const target = targetId ? container.querySelector(`#${CSS.escape(targetId)}`) : null;
+            const targetPosition = target
+              ? getPosition(target.getBoundingClientRect())
+              : undefined;
 
-          anchor.getClientRects();
-          Array.from(anchor.getClientRects()).forEach((rect) => {
-            const position = getPosition(rect);
-            pdfLinks.push({
-              ...position,
-              target: targetPosition
-                ? { page: targetPosition.page, top: targetPosition.top }
-                : undefined,
-              url: targetPosition ? undefined : (anchor as HTMLAnchorElement).href
+            anchor.getClientRects();
+            Array.from(anchor.getClientRects()).forEach((rect) => {
+              const position = getPosition(rect);
+              pdfLinks.push({
+                ...position,
+                target: targetPosition
+                  ? { page: targetPosition.page, top: targetPosition.top }
+                  : undefined,
+                url: targetPosition ? undefined : (anchor as HTMLAnchorElement).href
+              });
             });
           });
+        })
+        .toPdf().get('pdf').then((pdf) => {
+          if (settings.includeCoverPage) {
+            pdf.insertPage(1);
+            renderPdfCoverPage(pdf, {
+              title: documentTitle,
+              subtitle: settings.coverSubtitle,
+              author: settings.coverAuthor,
+              date: formattedDate,
+              settings,
+            });
+          }
+
+          const pageOffset = settings.includeCoverPage ? 1 : 0;
+          const totalPages = pdf.getNumberOfPages();
+          pdfLinks.forEach((link) => {
+            const linkPage = link.page + pageOffset;
+            if (linkPage < 1 || linkPage > totalPages) return;
+            pdf.setPage(linkPage);
+            pdf.link(
+              link.left,
+              link.top,
+              link.width,
+              link.height,
+              link.target
+                ? { pageNumber: Math.min(link.target.page + pageOffset, totalPages), top: link.target.top }
+                : { url: link.url }
+            );
+          });
+
+          renderPdfRunningChrome(pdf, {
+            title: documentTitle,
+            date: formattedDate,
+            settings,
+          });
         });
-      })
-      .toPdf().get('pdf').then((pdf) => {
-      if (settings.includeCoverPage) {
-        pdf.insertPage(1);
-        renderPdfCoverPage(pdf, {
-          title: documentTitle,
-          subtitle: settings.coverSubtitle,
-          author: settings.coverAuthor,
-          date: formattedDate,
-          settings,
-        });
+
+      if (output === 'blob') {
+        return await worker.outputPdf('blob');
       }
 
-      const pageOffset = settings.includeCoverPage ? 1 : 0;
-      const totalPages = pdf.getNumberOfPages();
-      pdfLinks.forEach((link) => {
-        const linkPage = link.page + pageOffset;
-        if (linkPage < 1 || linkPage > totalPages) return;
-        pdf.setPage(linkPage);
-        pdf.link(
-          link.left,
-          link.top,
-          link.width,
-          link.height,
-          link.target
-            ? { pageNumber: Math.min(link.target.page + pageOffset, totalPages), top: link.target.top }
-            : { url: link.url }
-        );
-      });
-
-      renderPdfRunningChrome(pdf, {
-        title: documentTitle,
-        date: formattedDate,
-        settings,
-      });
-    });
-
-    if (output === 'blob') {
-      const blob = await worker.outputPdf('blob');
+      await worker.save();
+    } finally {
       element.remove();
-      return blob;
+      exportStyles.remove();
     }
-
-    await worker.save();
-    element.remove();
   };
 
   const exportToPdf = async (

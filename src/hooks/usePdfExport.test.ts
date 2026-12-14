@@ -6,9 +6,15 @@ const { setMock, fromMock, saveMock, capturedState } = vi.hoisted(() => {
   const state: {
     element: HTMLElement | null;
     options: Record<string, unknown> | null;
+    styleInjectedAtCapture: boolean;
+    classNameAtCapture: string;
+    styleTextAtCapture: string;
   } = {
     element: null,
     options: null,
+    styleInjectedAtCapture: false,
+    classNameAtCapture: '',
+    styleTextAtCapture: '',
   };
 
   const save = vi.fn(async () => undefined);
@@ -59,6 +65,12 @@ const { setMock, fromMock, saveMock, capturedState } = vi.hoisted(() => {
   const worker = { set, toContainer, save };
   const from = vi.fn((el: HTMLElement) => {
     state.element = el;
+    state.classNameAtCapture = el.className;
+    const injectedStyle = document.head.querySelector<HTMLStyleElement>(
+      'style[data-docsculptor-export-style]'
+    );
+    state.styleInjectedAtCapture = Boolean(injectedStyle);
+    state.styleTextAtCapture = injectedStyle?.textContent ?? '';
     return worker;
   });
 
@@ -125,5 +137,59 @@ describe('usePdfExport Image Mode page breaks', () => {
     expect(footnotes?.style.borderTop).toContain('1px');
     const footnoteHeading = footnotes?.querySelector('h2') as HTMLElement | null;
     expect(footnoteHeading?.style.display).toBe('block');
+  });
+
+  it('exports with the preview stylesheet, heading hierarchy, list markers, and code panels', async () => {
+    const { result } = renderHook(() => usePdfExport());
+
+    await result.current.exportToPdf(
+      '<h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>' +
+        '<ul><li>Parent<ul><li>Child</li></ul></li></ul>' +
+        '<ol start="3"><li>Three</li><li>Four</li></ol>' +
+        '<blockquote><p>Quote</p></blockquote>' +
+        '<p><a href="https://example.com">Link</a> <code>inline()</code></p>' +
+        '<pre><code class="hljs">const x = 1;</code></pre>' +
+        '<ul class="contains-task-list"><li class="task-list-item">' +
+        '<input type="checkbox" checked disabled> Done</li></ul>',
+      'styled-export',
+      { ...DEFAULT_PDF_SETTINGS, exportMode: 'image' }
+    );
+
+    const element = capturedState.element!;
+    expect(capturedState.classNameAtCapture).toContain('preview-content');
+    expect(capturedState.styleInjectedAtCapture).toBe(true);
+    expect(capturedState.styleTextAtCapture).toContain('.preview-content h4 {');
+    expect(capturedState.styleTextAtCapture).toContain('list-style: disc outside;');
+    expect(capturedState.styleTextAtCapture).not.toContain('.dark .preview-content');
+    expect(document.head.querySelector('style[data-docsculptor-export-style]')).toBeNull();
+
+    const headingSizes = Array.from(
+      element.querySelectorAll('h1, h2, h3, h4, h5, h6')
+    ).map((heading) => (heading as HTMLElement).style.fontSize);
+    expect(headingSizes).toEqual(['24px', '21.12px', '18.72px', '16.8px', '15.12px', '14px']);
+    expect((element.querySelector('h1') as HTMLElement).style.borderBottom).toContain('1px');
+
+    const markers = Array.from(
+      element.querySelectorAll('.docsculptor-export-list-marker')
+    ).map((marker) => marker.textContent);
+    expect(markers).toEqual(['•', '◦', '3.', '4.']);
+
+    const checkbox = element.querySelector('.docsculptor-export-checkbox');
+    expect(checkbox?.textContent).toBe('✓');
+    expect(element.querySelector('.task-list-item input')).toBeNull();
+
+    const quote = element.querySelector('blockquote') as HTMLElement;
+    expect(quote.style.borderLeft).toContain('4px');
+    expect(quote.style.backgroundColor).not.toBe('');
+
+    const anchor = element.querySelector('a') as HTMLElement;
+    expect(anchor.style.textDecoration).toContain('underline');
+
+    const inlineCode = element.querySelector('p code') as HTMLElement;
+    expect(inlineCode.style.backgroundColor).not.toBe('');
+
+    const pre = element.querySelector('pre') as HTMLElement;
+    expect(pre.style.borderRadius).toBe('0.75rem');
+    expect(pre.style.backgroundColor).not.toBe('');
   });
 });

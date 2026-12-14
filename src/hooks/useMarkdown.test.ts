@@ -52,6 +52,28 @@ describe('GitHub-style callouts', () => {
   });
 });
 
+describe('GFM task lists', () => {
+  it('keeps task checkboxes and their checked state through sanitization', async () => {
+    const html = await renderDocumentToHtml('- [x] Done\n- [ ] Todo', 'markdown');
+    const container = toContainer(html);
+
+    expect(container.querySelectorAll('li.task-list-item')).toHaveLength(2);
+
+    const boxes = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0].checked).toBe(true);
+    expect(boxes[1].checked).toBe(false);
+    expect(boxes[0].disabled).toBe(true);
+  });
+
+  it('preserves ordered-list start values used for export numbering', async () => {
+    const html = await renderDocumentToHtml('3. Three\n4. Four', 'markdown');
+    const list = toContainer(html).querySelector('ol');
+
+    expect(list?.getAttribute('start')).toBe('3');
+  });
+});
+
 describe('GFM footnotes', () => {
   it('keeps footnote sections, references, and back-links while stripping data attributes', async () => {
     const html = await renderDocumentToHtml(

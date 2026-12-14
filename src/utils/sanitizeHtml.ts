@@ -16,6 +16,7 @@ const ALLOWED_TAGS = [
   'h6',
   'hr',
   'img',
+  'input',
   'li',
   'ol',
   'p',
@@ -39,8 +40,10 @@ const ALLOWED_ATTR = [
   'aria-describedby',
   'aria-hidden',
   'aria-label',
+  'checked',
   'class',
   'colspan',
+  'disabled',
   'height',
   'href',
   'id',
@@ -49,9 +52,12 @@ const ALLOWED_ATTR = [
   'role',
   'rowspan',
   'src',
+  'start',
   'style',
   'target',
   'title',
+  'type',
+  'value',
   'width',
 ];
 
@@ -61,4 +67,17 @@ export const sanitizeHtml = (html: string): string =>
     ALLOWED_TAGS,
     ALLOW_DATA_ATTR: false,
     ALLOWED_URI_REGEXP: /^(?:#|(?:(?:https?|mailto):|data:image\/(?:gif|jpe?g|png|webp);))/i,
+    // Attributes whose values are not URLs still run through the URI check
+    // above unless they are declared URI-safe. Keep numeric/boolean GFM and
+    // table attributes intact.
+    ADD_URI_SAFE_ATTR: [
+      'checked',
+      'colspan',
+      'disabled',
+      'height',
+      'rowspan',
+      'start',
+      'type',
+      'width',
+    ],
   });

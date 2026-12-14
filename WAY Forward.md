@@ -38,12 +38,12 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - `showcase.md` section 1 visibly confirms the problem: “Heading 1” through “Heading 4” are all the same size on page 1 of `results.pdf`.
 
 ### Deliverables
-- [ ] Clone the actual `.preview-content` element (with its computed styles and classes) for export, or generate the export element with the same classes and inject the same preview stylesheet.
-- [ ] Apply per-level heading sizes, weights, margins, and the H1 border-bottom to the export element so it matches the preview.
-- [ ] Render list markers explicitly for image export. html2canvas does not paint `::marker`, so use inline `::before` bullets/numbers or a marker element that survives rasterization.
-- [ ] Preserve nested-list indentation and ordered-list numbering in the exported image.
-- [ ] Preserve blockquote border/background, link color/underline, inline-code chip styling, and fenced-code panel styling in the exported image.
-- [ ] Keep task-list checkboxes visible in the exported image.
+- [x] Clone the actual `.preview-content` element (with its computed styles and classes) for export, or generate the export element with the same classes and inject the same preview stylesheet.
+- [x] Apply per-level heading sizes, weights, margins, and the H1 border-bottom to the export element so it matches the preview.
+- [x] Render list markers explicitly for image export. html2canvas does not paint `::marker`, so use inline `::before` bullets/numbers or a marker element that survives rasterization.
+- [x] Preserve nested-list indentation and ordered-list numbering in the exported image.
+- [x] Preserve blockquote border/background, link color/underline, inline-code chip styling, and fenced-code panel styling in the exported image.
+- [x] Keep task-list checkboxes visible in the exported image.
 - [ ] Verify internal and external link annotations still align with the visible link text after the style changes.
 
 ### Acceptance Check
