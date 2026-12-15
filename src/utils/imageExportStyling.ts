@@ -286,7 +286,14 @@ export const applyImageExportTypography = (
       element.style.borderRadius = '0';
       element.style.backgroundColor = 'transparent';
       element.style.color = 'inherit';
-      element.style.whiteSpace = 'pre';
+      element.style.display = 'block';
+      // html2canvas captures scrollbars, so long code must wrap inside the
+      // printable width instead of relying on horizontal scrolling.
+      element.style.whiteSpace = 'pre-wrap';
+      element.style.overflowWrap = 'anywhere';
+      element.style.wordBreak = 'break-word';
+      element.style.maxWidth = '100%';
+      element.style.boxSizing = 'border-box';
     } else {
       element.style.margin = '0';
       element.style.padding = '0.15em 0.35em';
@@ -295,6 +302,8 @@ export const applyImageExportTypography = (
       element.style.backgroundColor = '#eff6ff';
       element.style.color = '#1e40af';
       element.style.whiteSpace = 'break-spaces';
+      element.style.overflowWrap = 'anywhere';
+      element.style.wordBreak = 'break-word';
     }
   }
 
@@ -309,7 +318,18 @@ export const applyImageExportTypography = (
     element.style.backgroundColor = '#f8fafc';
     element.style.lineHeight = '1.55';
     element.style.display = 'block';
-    element.style.overflowX = 'auto';
+    element.style.width = '100%';
+    element.style.maxWidth = '100%';
+    element.style.boxSizing = 'border-box';
+    element.style.whiteSpace = 'pre-wrap';
+    element.style.overflowWrap = 'anywhere';
+    element.style.wordBreak = 'break-word';
+    // Clipping instead of scrolling keeps captured PDFs free of scrollbars.
+    element.style.overflow = 'hidden';
+    element.style.overflowX = 'hidden';
+    element.style.overflowY = 'hidden';
+    element.style.setProperty('scrollbar-width', 'none');
+    element.style.setProperty('-ms-overflow-style', 'none');
     element.style.pageBreakInside = 'avoid';
   }
 };

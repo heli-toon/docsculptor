@@ -60,11 +60,11 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - Long HTML/SQL lines and the combined Python snippet also exceed the printable width.
 
 ### Deliverables
-- [ ] Apply `white-space: pre-wrap`, `overflow-wrap: anywhere`, `word-break: break-word`, `max-width: 100%`, and `box-sizing: border-box` to exported `pre`/`code` elements.
-- [ ] Constrain the export container to the printable content width and remove any accidental horizontal overflow.
-- [ ] Hide scrollbars during capture (`overflow: hidden`, `scrollbar-width: none`, and `::-webkit-scrollbar { display: none; }` on the export clone).
-- [ ] Keep code-block padding inside the page width so wrapped lines do not collide with the border.
-- [ ] Confirm Text PDF mode also wraps long code lines instead of clipping them.
+- [x] Apply `white-space: pre-wrap`, `overflow-wrap: anywhere`, `word-break: break-word`, `max-width: 100%`, and `box-sizing: border-box` to exported `pre`/`code` elements.
+- [x] Constrain the export container to the printable content width and remove any accidental horizontal overflow.
+- [x] Hide scrollbars during capture (`overflow: hidden`, `scrollbar-width: none`, and `::-webkit-scrollbar { display: none; }` on the export clone).
+- [x] Keep code-block padding inside the page width so wrapped lines do not collide with the border.
+- [x] Confirm Text PDF mode also wraps long code lines instead of clipping them.
 
 ### Acceptance Check
 - [ ] Export `showcase.md` and confirm every line of the Python, JavaScript, HTML, SQL, and Bash snippets is fully visible.

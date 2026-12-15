@@ -160,8 +160,18 @@ describe('usePdfExport Image Mode page breaks', () => {
     expect(capturedState.styleInjectedAtCapture).toBe(true);
     expect(capturedState.styleTextAtCapture).toContain('.preview-content h4 {');
     expect(capturedState.styleTextAtCapture).toContain('list-style: disc outside;');
+    expect(capturedState.styleTextAtCapture).toContain('white-space: pre-wrap !important;');
+    expect(capturedState.styleTextAtCapture).toContain('::-webkit-scrollbar');
     expect(capturedState.styleTextAtCapture).not.toContain('.dark .preview-content');
     expect(document.head.querySelector('style[data-docsculptor-export-style]')).toBeNull();
+
+    // The export root must never exceed the printable page width, otherwise
+    // html2canvas captures horizontal overflow and scrollbar artifacts.
+    expect(capturedState.element?.style.width).toBe('100%');
+    expect(capturedState.element?.style.maxWidth).toBe('100%');
+    expect(capturedState.element?.style.boxSizing).toBe('border-box');
+    expect(capturedState.element?.style.overflow).toBe('hidden');
+    expect(capturedState.element?.style.overflowX).toBe('hidden');
 
     const headingSizes = Array.from(
       element.querySelectorAll('h1, h2, h3, h4, h5, h6')
@@ -191,5 +201,9 @@ describe('usePdfExport Image Mode page breaks', () => {
     const pre = element.querySelector('pre') as HTMLElement;
     expect(pre.style.borderRadius).toBe('0.75rem');
     expect(pre.style.backgroundColor).not.toBe('');
+    expect(pre.style.whiteSpace).toBe('pre-wrap');
+    expect(pre.style.overflowWrap).toBe('anywhere');
+    expect(pre.style.boxSizing).toBe('border-box');
+    expect(pre.style.overflow).toBe('hidden');
   });
 });

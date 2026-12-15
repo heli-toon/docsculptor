@@ -98,6 +98,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  splitTextToSizeMock.mockImplementation((text: string) => [text]);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -186,6 +187,34 @@ describe('useTextPdfExport rich Markdown fallbacks', () => {
     expect(text).toContain('Mermaid Diagram');
     expect(text).toContain('Rendered diagram available in Image PDF mode.');
     expect(text).toContain('graph TD; A-->B');
+  });
+
+  it('wraps long code lines to the code panel width instead of clipping them', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+    const longLine = `const value = "${'x'.repeat(60)}";`;
+    let observedCodeWidth: number | undefined;
+
+    splitTextToSizeMock.mockImplementation((text: string, maxWidth?: number) => {
+      if (text === longLine) observedCodeWidth = maxWidth;
+      return text.length > 20 ? (text.match(/.{1,20}/g) ?? [text]) : [text];
+    });
+
+    await exportTextToPdf(
+      `<pre><code>${longLine}</code></pre>`,
+      'wrap',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    // A4 width (210mm) minus 20mm side margins minus the 10mm code inset.
+    expect(observedCodeWidth).toBe(160);
+
+    const codeChunks = pageCalls.calls
+      .flatMap((call) => (Array.isArray(call.text) ? call.text : [call.text]))
+      .filter((line) => line.includes('x'));
+
+    expect(codeChunks.length).toBeGreaterThan(1);
+    expect(codeChunks.every((chunk) => chunk.length <= 20)).toBe(true);
+    expect(codeChunks.join('')).toBe(longLine);
   });
 
   it('renders footnotes as a labeled section and strips return-arrow back-links', async () => {

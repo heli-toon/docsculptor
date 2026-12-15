@@ -61,8 +61,16 @@ export const usePdfExport = () => {
     element.style.fontSize = `${settings.fontSize.body}px`;
     element.style.lineHeight = '1.6';
     element.style.color = '#1f2937';
+    // html2pdf clones this element into a container that is exactly one
+    // printable page wide; constrain it so nothing bleeds past the page edge.
+    element.style.width = '100%';
     element.style.maxWidth = '100%';
+    element.style.boxSizing = 'border-box';
     element.style.wordWrap = 'break-word';
+    element.style.overflow = 'hidden';
+    element.style.overflowX = 'hidden';
+    element.style.setProperty('scrollbar-width', 'none');
+    element.style.setProperty('-ms-overflow-style', 'none');
 
     applyImageExportTypography(element, settings);
 

@@ -481,6 +481,48 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
     `;
 
 /**
+ * Export-only rules: html2canvas rasterizes scrollbars and clips content that
+ * overflows the printable width. Long code therefore wraps inside the panel and
+ * all scroll containers are hidden while the PDF is captured.
+ */
+const IMAGE_EXPORT_OVERFLOW_STYLES = `
+      .preview-content pre,
+      .preview-content pre code,
+      .preview-content pre code.hljs {
+        white-space: pre-wrap !important;
+        overflow-wrap: anywhere !important;
+        word-break: break-word !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+      }
+      .preview-content pre {
+        width: 100% !important;
+        overflow: hidden !important;
+        overflow-x: hidden !important;
+        overflow-y: hidden !important;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .preview-content pre::-webkit-scrollbar,
+      .preview-content pre *::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+      .preview-content .docsculptor-mermaid {
+        overflow: hidden !important;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .preview-content .docsculptor-mermaid::-webkit-scrollbar,
+      .preview-content .docsculptor-mermaid *::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+`;
+
+/**
  * Image PDFs are always rasterized on a white page, so the export stylesheet
  * disables the preview's dark-mode overrides even when the app is in dark mode
  * (html2pdf mounts the export element inside the live `.dark` document).
@@ -489,4 +531,4 @@ export const buildImageExportStyles = (settings: PdfSettings): string =>
   buildPreviewContentStyles(settings).replaceAll(
     '.dark .preview-content',
     '.docsculptor-image-export--light .preview-content'
-  );
+  ) + IMAGE_EXPORT_OVERFLOW_STYLES;

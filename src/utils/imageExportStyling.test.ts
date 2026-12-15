@@ -118,6 +118,8 @@ describe('image export typography', () => {
     const inlineCode = root.querySelector('p code') as HTMLElement;
     expect(inlineCode.style.padding).toBe('0.15em 0.35em');
     expect(inlineCode.style.backgroundColor).not.toBe('');
+    expect(inlineCode.style.overflowWrap).toBe('anywhere');
+    expect(inlineCode.style.wordBreak).toBe('break-word');
 
     const pre = root.querySelector('pre') as HTMLElement;
     const blockCode = pre.querySelector('code') as HTMLElement;
@@ -126,5 +128,34 @@ describe('image export typography', () => {
     expect(pre.style.backgroundColor).not.toBe('');
     expect(blockCode.style.padding).toBe('0px');
     expect(blockCode.style.backgroundColor).toBe('transparent');
+  });
+
+  it('wraps long code inside the printable width and hides scrollbars', () => {
+    const root = createRoot(
+      '<pre><code class="hljs language-python">' +
+        'def greet(name: str) -&gt; str:    return f"Hello, {name}!"' +
+        '</code></pre>'
+    );
+
+    applyImageExportTypography(root, DEFAULT_PDF_SETTINGS);
+
+    const pre = root.querySelector('pre') as HTMLElement;
+    expect(pre.style.whiteSpace).toBe('pre-wrap');
+    expect(pre.style.overflowWrap).toBe('anywhere');
+    expect(pre.style.wordBreak).toBe('break-word');
+    expect(pre.style.width).toBe('100%');
+    expect(pre.style.maxWidth).toBe('100%');
+    expect(pre.style.boxSizing).toBe('border-box');
+    expect(pre.style.overflow).toBe('hidden');
+    expect(pre.style.overflowX).toBe('hidden');
+    expect(pre.style.overflowY).toBe('hidden');
+
+    const code = pre.querySelector('code') as HTMLElement;
+    expect(code.style.display).toBe('block');
+    expect(code.style.whiteSpace).toBe('pre-wrap');
+    expect(code.style.overflowWrap).toBe('anywhere');
+    expect(code.style.wordBreak).toBe('break-word');
+    expect(code.style.maxWidth).toBe('100%');
+    expect(code.style.boxSizing).toBe('border-box');
   });
 });

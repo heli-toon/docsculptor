@@ -380,18 +380,23 @@ export const useTextPdfExport = () => {
 
               pdf.setFont(codePdfFont, 'normal');
               pdf.setFontSize(Math.max(settings.fontSize.code, 8));
+
+              // The code panel is inset from the page margins on both sides, so
+              // wrap every line to that inner width instead of clipping it.
+              const codeWidth = Math.max(10, maxWidth - 10);
               
               // Split by actual line breaks and process each line
               const lines = text.split('\n');
               for (let i = 0; i < lines.length; i++) {
-                const line = lines[i];
+                // Tabs have no reliable width in jsPDF, so expand them first.
+                const line = lines[i].replace(/\t/g, '    ');
                 // Preserve empty lines in code blocks
                 if (line.length === 0) {
                   checkPageBreak(lineHeight * 1.1);
                   yPosition += lineHeight * 1.1;
                 } else {
                   // Handle long lines by wrapping them
-                  const wrappedLines = pdf.splitTextToSize(line, maxWidth - 10);
+                  const wrappedLines = pdf.splitTextToSize(line, codeWidth);
                   renderLines(wrappedLines, margin + 5, 1.1, Math.max(settings.fontSize.code, 8));
                 }
               }
