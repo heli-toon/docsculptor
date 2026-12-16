@@ -160,6 +160,7 @@ describe('usePdfExport Image Mode page breaks', () => {
     expect(capturedState.styleInjectedAtCapture).toBe(true);
     expect(capturedState.styleTextAtCapture).toContain('.preview-content h4 {');
     expect(capturedState.styleTextAtCapture).toContain('list-style: disc outside;');
+    expect(capturedState.styleTextAtCapture).toContain('text-align: center;');
     expect(capturedState.styleTextAtCapture).toContain('white-space: pre-wrap !important;');
     expect(capturedState.styleTextAtCapture).toContain('::-webkit-scrollbar');
     expect(capturedState.styleTextAtCapture).not.toContain('.dark .preview-content');
@@ -205,5 +206,37 @@ describe('usePdfExport Image Mode page breaks', () => {
     expect(pre.style.overflowWrap).toBe('anywhere');
     expect(pre.style.boxSizing).toBe('border-box');
     expect(pre.style.overflow).toBe('hidden');
+  });
+
+  it('exports tables with GFM alignment, row-safe breaks, and repeating header groups', async () => {
+    const { result } = renderHook(() => usePdfExport());
+
+    await result.current.exportToPdf(
+      '<table><thead><tr><th align="center">Center</th><th align="right">Right</th></tr></thead>' +
+        '<tbody><tr><td align="center">B</td><td align="right">C</td></tr></tbody></table>',
+      'table-export',
+      { ...DEFAULT_PDF_SETTINGS, exportMode: 'image' }
+    );
+
+    const element = capturedState.element!;
+    const table = element.querySelector('table') as HTMLElement;
+    expect(table.style.pageBreakInside).toBe('auto');
+    expect(table.style.breakInside).toBe('auto');
+
+    const head = element.querySelector('thead') as HTMLElement;
+    expect(head.style.display).toBe('table-header-group');
+
+    const rows = Array.from(element.querySelectorAll('tr')) as HTMLElement[];
+    rows.forEach((row) => {
+      expect(row.style.pageBreakInside).toBe('avoid');
+      expect(row.style.breakInside).toBe('avoid');
+    });
+
+    expect(
+      Array.from(element.querySelectorAll('th')).map((cell) => (cell as HTMLElement).style.textAlign)
+    ).toEqual(['center', 'right']);
+    expect(
+      Array.from(element.querySelectorAll('td')).map((cell) => (cell as HTMLElement).style.textAlign)
+    ).toEqual(['center', 'right']);
   });
 });

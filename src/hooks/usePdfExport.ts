@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import html2pdf from 'html2pdf.js';
 import { useTextPdfExport } from './useTextPdfExport';
-import { getPageDimensionsMm } from '../constants/pageDimensions';
+import { getPageDimensionsMm, MM_TO_PX } from '../constants/pageDimensions';
 import { CALLOUT_STYLES, getCalloutType } from '../constants/callouts';
 import type { PdfSettings } from '../types';
 import { downloadBlob } from '../utils/download';
@@ -10,9 +10,11 @@ import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { renderMermaidInHtml } from '../utils/mermaid';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
+import { paginateTablesForImageExport } from '../utils/imageTablePagination';
 import { buildImageExportStyles } from '../styles/previewContentStyles';
 import {
   applyImageExportListStyles,
+  applyImageExportTableStyles,
   applyImageExportTypography,
 } from '../utils/imageExportStyling';
 
@@ -42,6 +44,14 @@ export const usePdfExport = () => {
     onProgress: (percent: number) => void
   ): Promise<Blob | void> => {
     const sanitizedContent = sanitizeHtml(htmlContent);
+    const { width: pageWidth, height: pageHeight } = getPageDimensionsMm(
+      settings.pageFormat,
+      settings.orientation
+    );
+    const innerWidth = pageWidth - settings.margins.left - settings.margins.right;
+    const innerHeight = pageHeight - settings.margins.top - settings.margins.bottom;
+    const pageHeightPx = Math.floor(innerHeight * MM_TO_PX);
+    const innerWidthPx = innerWidth * MM_TO_PX;
     onProgress(15);
     const renderedContent = await renderMermaidInHtml(sanitizedContent, {
       dark: false,
@@ -96,35 +106,9 @@ export const usePdfExport = () => {
       htmlEl.style.breakBefore = 'page';
     });
 
-    // Add proper table styling with borders
-    const tables = element.querySelectorAll('table');
-    tables.forEach((table) => {
-      (table as HTMLElement).style.width = '100%';
-      (table as HTMLElement).style.borderCollapse = 'collapse';
-      (table as HTMLElement).style.marginTop = '1.5em';
-      (table as HTMLElement).style.marginBottom = '1.5em';
-      (table as HTMLElement).style.pageBreakInside = 'avoid';
-    });
-
-    const thElements = element.querySelectorAll('th');
-    thElements.forEach((th) => {
-      (th as HTMLElement).style.border = '2px solid #d1d5db';
-      (th as HTMLElement).style.padding = '0.75rem';
-      (th as HTMLElement).style.backgroundColor = '#f3f4f6';
-      (th as HTMLElement).style.fontWeight = '600';
-      (th as HTMLElement).style.textAlign = 'left';
-    });
-
-    const tdElements = element.querySelectorAll('td');
-    tdElements.forEach((td) => {
-      (td as HTMLElement).style.border = '1px solid #d1d5db';
-      (td as HTMLElement).style.padding = '0.75rem';
-    });
-
-    const theadElements = element.querySelectorAll('thead');
-    theadElements.forEach((thead) => {
-      (thead as HTMLElement).style.borderBottom = '2px solid #d1d5db';
-    });
+    // Tables may break between rows; rows stay intact and alignment follows
+    // the GFM `align` markers.
+    applyImageExportTableStyles(element);
 
     // Style KaTeX math elements
     const katexDisplayElements = element.querySelectorAll('.katex-display');
@@ -261,9 +245,31 @@ export const usePdfExport = () => {
     // (and visible task-list checkboxes) after all list padding is finalised.
     applyImageExportListStyles(element);
 
+    await ensureFontsLoaded(settings);
+
     // Add padding to prevent cutoff
     element.style.padding = '20px';
     element.style.pageBreakInside = 'auto';
+
+    // Measure tables in a hidden host matching html2pdf's container width so
+    // long tables can be split into page-sized chunks with repeated headers.
+    if (element.querySelector('table')) {
+      const measureHost = document.createElement('div');
+      measureHost.setAttribute('aria-hidden', 'true');
+      measureHost.style.position = 'absolute';
+      measureHost.style.left = '-100000px';
+      measureHost.style.top = '0';
+      measureHost.style.width = `${innerWidthPx}px`;
+      measureHost.style.pointerEvents = 'none';
+      measureHost.style.visibility = 'hidden';
+      document.body.appendChild(measureHost);
+      measureHost.appendChild(element);
+      try {
+        paginateTablesForImageExport(element, pageHeightPx);
+      } finally {
+        measureHost.remove();
+      }
+    }
 
     onProgress(30);
 
@@ -293,8 +299,6 @@ export const usePdfExport = () => {
 
     onProgress(60);
 
-    await ensureFontsLoaded(settings);
-
     type PdfLink = {
       left: number;
       top: number;
@@ -312,12 +316,6 @@ export const usePdfExport = () => {
     const formattedDate = formatPdfDate();
 
     const pdfLinks: PdfLink[] = [];
-    const { width: pageWidth, height: pageHeight } = getPageDimensionsMm(
-      settings.pageFormat,
-      settings.orientation
-    );
-    const innerWidth = pageWidth - settings.margins.left - settings.margins.right;
-    const innerHeight = pageHeight - settings.margins.top - settings.margins.bottom;
 
     try {
       const worker = html2pdf().from(element).set(options).toContainer()

@@ -6,6 +6,11 @@ import { registerEmbeddedPdfFonts } from '../utils/pdfFontEmbedding';
 import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
+import {
+  computeTableColumnWidths,
+  getTableCellAlignment,
+  type TableCellAlignment,
+} from '../utils/tableLayout';
 
 export const useTextPdfExport = () => {
   const generateTextPdf = async (
@@ -424,79 +429,186 @@ export const useTextPdfExport = () => {
 
           case 'table': {
             yPosition += 5;
-            
-            // Get table data
-            const rows: string[][] = [];
-            const headerRows = element.querySelectorAll('thead tr');
-            const bodyRows = element.querySelectorAll('tbody tr');
-            
-            // Process header rows
-            headerRows.forEach(row => {
-              const cells: string[] = [];
-              row.querySelectorAll('th, td').forEach(cell => {
-                cells.push(getCleanTextContent(cell, false));
-              });
-              if (cells.some(c => c.trim())) rows.push(cells);
-            });
-            
-            // Process body rows
-            bodyRows.forEach(row => {
-              const cells: string[] = [];
-              row.querySelectorAll('td').forEach(cell => {
-                cells.push(getCleanTextContent(cell, false));
-              });
-              if (cells.some(c => c.trim())) rows.push(cells);
-            });
-            
-            if (rows.length > 0) {
-              const numCols = Math.max(...rows.map(r => r.length));
-              const colWidth = (maxWidth - 10) / numCols;
-              pdf.setFont(bodyPdfFont, 'normal');
-              pdf.setFontSize(settings.fontSize.body - 1);
-              pdf.setLineWidth(0.2);
-              
-              rows.forEach((row, rowIndex) => {
-                const isHeader = rowIndex === 0 && headerRows.length > 0;
-                const startX = margin + 5;
-                const cellLines = row.map((cell) => pdf.splitTextToSize(cell, colWidth - 4));
-                const rowHeight = Math.max(
-                  lineHeight * 2.5,
-                  ...cellLines.map((lines) => lines.length * lineHeight * 1.1 + 4)
+
+            type TableCellData = { text: string; align: TableCellAlignment };
+            type TableRowData = TableCellData[];
+
+            const extractCells = (row: Element): TableCellData[] =>
+              Array.from(row.children)
+                .filter((child) => ['th', 'td'].includes(child.tagName.toLowerCase()))
+                .map((cell) => ({
+                  text: getCleanTextContent(cell, false),
+                  align: getTableCellAlignment(cell),
+                }));
+
+            const headerElements = Array.from(element.querySelectorAll('thead tr'));
+            const bodyElements = Array.from(element.querySelectorAll('tbody tr'));
+            const fallbackRows =
+              headerElements.length === 0 && bodyElements.length === 0
+                ? Array.from(element.querySelectorAll('tr'))
+                : [];
+
+            const headerRowsRaw = headerElements
+              .map(extractCells)
+              .filter((row) => row.some((cell) => cell.text.trim()));
+            const bodyRowsRaw = (bodyElements.length > 0 ? bodyElements : fallbackRows)
+              .map(extractCells)
+              .filter((row) => row.some((cell) => cell.text.trim()));
+
+            if (headerRowsRaw.length > 0 || bodyRowsRaw.length > 0) {
+              const numCols = Math.max(
+                1,
+                ...headerRowsRaw.map((row) => row.length),
+                ...bodyRowsRaw.map((row) => row.length)
+              );
+              const normalizeRow = (row: TableCellData[]): TableRowData =>
+                Array.from({ length: numCols }, (_, index) =>
+                  row[index] ?? { text: '', align: 'left' as const }
                 );
 
-                checkPageBreak(rowHeight);
-                const startY = yPosition + rowHeight - 2;
-                
-                // Draw cell backgrounds for header
-                if (isHeader) {
-                  pdf.setFillColor(245, 245, 245); // Light gray for header
-                  pdf.rect(startX, startY - rowHeight, maxWidth - 10, rowHeight, 'F');
-                }
-                
-                // Draw cell borders and text
-                row.forEach((_cell, colIndex) => {
-                  const x = startX + (colIndex * colWidth);
-                  const y = startY;
-                  
-                  // Draw cell border
-                  pdf.setDrawColor(200, 200, 200);
-                  pdf.rect(x, y - rowHeight, colWidth, rowHeight);
-                  
-                  // Draw text
-                  if (isHeader) {
-                    pdf.setFont(bodyPdfFont, 'bold');
-                  } else {
-                    pdf.setFont(bodyPdfFont, 'normal');
-                  }
-                  
-                  const lines = cellLines[colIndex];
-                  const textY = y - rowHeight + 2 + (rowHeight / 2) - ((lines.length * lineHeight * 1.1) / 2) + lineHeight;
-                  pdf.text(lines, x + 2, textY);
+              const headerRows = headerRowsRaw.map(normalizeRow);
+              const bodyRows = bodyRowsRaw.map(normalizeRow);
+
+              const tableWidth = Math.max(20, maxWidth - 10);
+              const startX = margin + 5;
+              const tableFontSize = settings.fontSize.body - 1;
+              const cellPadding = 4;
+              const lineSpacing = lineHeight * 1.1;
+
+              pdf.setFontSize(tableFontSize);
+
+              const desiredWidths = new Array<number>(numCols).fill(0);
+              const minWidths = new Array<number>(numCols).fill(0);
+              const measureRow = (row: TableRowData, isHeader: boolean) => {
+                pdf.setFont(bodyPdfFont, isHeader ? 'bold' : 'normal');
+                row.forEach((cell, colIndex) => {
+                  const textWidth = pdf.getTextWidth(cell.text) + cellPadding;
+                  desiredWidths[colIndex] = Math.max(desiredWidths[colIndex], textWidth);
+
+                  const words = cell.text.split(/\s+/).filter(Boolean);
+                  const longestWord = words.reduce(
+                    (max, word) => Math.max(max, pdf.getTextWidth(word)),
+                    0
+                  );
+                  minWidths[colIndex] = Math.max(
+                    minWidths[colIndex],
+                    longestWord * 1.05 + cellPadding
+                  );
                 });
-                
-                yPosition += rowHeight;
+              };
+              headerRows.forEach((row) => measureRow(row, true));
+              bodyRows.forEach((row) => measureRow(row, false));
+
+              const colWidths = computeTableColumnWidths({
+                tableWidth,
+                desiredWidths,
+                minWidths,
+                minColumnWidth: Math.min(12, tableWidth / numCols),
+                maxColumnWidth: Math.max(20, tableWidth * 0.55),
               });
-              
+              const colX: number[] = [];
+              let runningX = startX;
+              colWidths.forEach((width) => {
+                colX.push(runningX);
+                runningX += width;
+              });
+
+              const layoutRow = (row: TableRowData): string[][] =>
+                row.map((cell, colIndex) =>
+                  pdf.splitTextToSize(cell.text, Math.max(4, colWidths[colIndex] - cellPadding))
+                );
+              const rowHeightFor = (lines: string[][]): number =>
+                Math.max(
+                  lineHeight * 2.5,
+                  ...lines.map((cellLines) => cellLines.length * lineSpacing + 4)
+                );
+
+              pdf.setFont(bodyPdfFont, 'normal');
+              pdf.setFontSize(tableFontSize);
+              pdf.setLineWidth(0.2);
+
+              const drawTableRow = (
+                row: TableRowData,
+                cellLines: string[][],
+                rowHeight: number,
+                isHeader: boolean
+              ) => {
+                const rowTop = yPosition;
+
+                if (isHeader) {
+                  pdf.setFillColor(245, 245, 245);
+                  pdf.rect(startX, rowTop, tableWidth, rowHeight, 'F');
+                }
+
+                row.forEach((cell, colIndex) => {
+                  const x = colX[colIndex];
+                  const width = colWidths[colIndex];
+
+                  pdf.setDrawColor(200, 200, 200);
+                  pdf.setFont(bodyPdfFont, isHeader ? 'bold' : 'normal');
+                  pdf.setFontSize(tableFontSize);
+                  pdf.rect(x, rowTop, width, rowHeight);
+
+                  const lines = cellLines[colIndex];
+                  const blockHeight = lines.length * lineSpacing;
+                  const firstBaseline = rowTop + Math.max(2, (rowHeight - blockHeight) / 2) + lineHeight;
+
+                  lines.forEach((line, lineIndex) => {
+                    const lineWidth = pdf.getTextWidth(line);
+                    let textX = x + 2;
+                    if (cell.align === 'center') {
+                      textX = x + Math.max(2, (width - lineWidth) / 2);
+                    } else if (cell.align === 'right') {
+                      textX = x + Math.max(2, width - 2 - lineWidth);
+                    }
+                    pdf.text(line, textX, firstBaseline + lineIndex * lineSpacing);
+                  });
+                });
+
+                yPosition += rowHeight;
+              };
+
+              const headerLayouts = headerRows.map((row) => {
+                const lines = layoutRow(row);
+                return { row, lines, height: rowHeightFor(lines) };
+              });
+              const headerHeight = headerLayouts.reduce(
+                (total, item) => total + item.height,
+                0
+              );
+
+              const drawHeader = () => {
+                headerLayouts.forEach((item) =>
+                  drawTableRow(item.row, item.lines, item.height, true)
+                );
+              };
+
+              const bodyLayouts = bodyRows.map((row) => {
+                const lines = layoutRow(row);
+                return { row, lines, height: rowHeightFor(lines) };
+              });
+
+              // Keep the header with at least the first body row instead of
+              // stranding the header at the bottom of a page.
+              const firstBodyHeight = bodyLayouts[0]?.height ?? 0;
+              if (
+                headerLayouts.length > 0 &&
+                yPosition + headerHeight + firstBodyHeight > contentBottom
+              ) {
+                checkPageBreak(headerHeight + firstBodyHeight);
+              }
+
+              if (headerLayouts.length > 0) drawHeader();
+
+              bodyLayouts.forEach((item) => {
+                if (yPosition + item.height > contentBottom && yPosition > settings.margins.top) {
+                  pdf.addPage();
+                  yPosition = settings.margins.top;
+                  if (headerLayouts.length > 0) drawHeader();
+                }
+                drawTableRow(item.row, item.lines, item.height, false);
+              });
+
               yPosition += 5;
             }
             break;

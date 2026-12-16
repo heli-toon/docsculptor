@@ -74,6 +74,30 @@ describe('GFM task lists', () => {
   });
 });
 
+describe('GFM table alignment', () => {
+  it('preserves column alignment attributes through rendering and sanitization', async () => {
+    const html = await renderDocumentToHtml(
+      '| Left | Center | Right |\n| :--- | :---: | ---: |\n| A | B | C |',
+      'markdown'
+    );
+    const container = toContainer(html);
+
+    const headers = Array.from(container.querySelectorAll('thead th'));
+    expect(headers.map((cell) => cell.getAttribute('align'))).toEqual([
+      'left',
+      'center',
+      'right',
+    ]);
+
+    const cells = Array.from(container.querySelectorAll('tbody td'));
+    expect(cells.map((cell) => cell.getAttribute('align'))).toEqual([
+      'left',
+      'center',
+      'right',
+    ]);
+  });
+});
+
 describe('GFM footnotes', () => {
   it('keeps footnote sections, references, and back-links while stripping data attributes', async () => {
     const html = await renderDocumentToHtml(

@@ -81,12 +81,12 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - A table header can be stranded at the bottom of a page while its rows continue on the next page.
 
 ### Deliverables
-- [ ] Parse and apply GFM alignment markers (`:---`, `:---:`, `---:`) to `th`/`td` in preview, Image PDF, and Text PDF.
-- [ ] Allow tables to break between rows, not inside a row (`tr { break-inside: avoid; }`), while keeping the header with the first rows.
-- [ ] Repeat the `<thead>` on every continuation page in Image PDF and Text PDF.
-- [ ] Auto-size Text PDF columns from content width (with sensible min/max constraints) instead of dividing the page equally.
-- [ ] Prevent orphaned table headers at page bottoms.
-- [ ] Add a regression test that paginates a table longer than one page and asserts the header appears on each page.
+- [x] Parse and apply GFM alignment markers (`:---`, `:---:`, `---:`) to `th`/`td` in preview, Image PDF, and Text PDF.
+- [x] Allow tables to break between rows, not inside a row (`tr { break-inside: avoid; }`), while keeping the header with the first rows.
+- [x] Repeat the `<thead>` on every continuation page in Image PDF and Text PDF.
+- [x] Auto-size Text PDF columns from content width (with sensible min/max constraints) instead of dividing the page equally.
+- [x] Prevent orphaned table headers at page bottoms.
+- [x] Add a regression test that paginates a table longer than one page and asserts the header appears on each page.
 
 ### Acceptance Check
 - [ ] The Section 8 alignment table centers the middle column and right-aligns the last column.

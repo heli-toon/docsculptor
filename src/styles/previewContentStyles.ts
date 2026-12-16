@@ -431,9 +431,18 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
         border-collapse: collapse;
         margin: 1.5em 0;
         border: 1px solid #ddd;
+        break-inside: auto;
+        page-break-inside: auto;
       }
       .dark .preview-content table {
         border-color: #444;
+      }
+      .preview-content thead {
+        display: table-header-group;
+      }
+      .preview-content tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
       .preview-content th {
         background: #f5f5f5;
@@ -452,6 +461,19 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
       }
       .dark .preview-content td {
         border-color: #444;
+      }
+      /* GFM alignment markers override the default left alignment. */
+      .preview-content th[align="left"],
+      .preview-content td[align="left"] {
+        text-align: left;
+      }
+      .preview-content th[align="center"],
+      .preview-content td[align="center"] {
+        text-align: center;
+      }
+      .preview-content th[align="right"],
+      .preview-content td[align="right"] {
+        text-align: right;
       }
       
       /* KaTeX Standard Styles */

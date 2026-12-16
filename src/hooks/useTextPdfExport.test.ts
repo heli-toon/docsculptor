@@ -23,15 +23,20 @@ const {
   pageCalls,
 } = vi.hoisted(() => {
   const state = { currentPage: 1, totalPages: 1 };
-  const calls: Array<{ page: number; text: string | string[] }> = [];
+  const calls: Array<{ page: number; text: string | string[]; x?: number; y?: number }> = [];
 
   return {
     addPageMock: vi.fn(() => {
       state.totalPages += 1;
       state.currentPage = state.totalPages;
     }),
-    textMock: vi.fn((text: string | string[]) => {
-      calls.push({ page: state.currentPage, text });
+    textMock: vi.fn((text: string | string[], x?: number, y?: number) => {
+      calls.push({
+        page: state.currentPage,
+        text,
+        x: typeof x === 'number' ? x : undefined,
+        y: typeof y === 'number' ? y : undefined,
+      });
     }),
     setPageMock: vi.fn((page: number) => {
       state.currentPage = page;
@@ -234,6 +239,91 @@ describe('useTextPdfExport rich Markdown fallbacks', () => {
     expect(text).toContain('Footnotes');
     expect(text).toContain('Footnote detail.');
     expect(text).not.toContain('↩');
+  });
+
+  it('repeats table headers on every continuation page and keeps rows intact', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+    const bodyRows = Array.from(
+      { length: 60 },
+      (_, index) => `<tr><td>Feature ${index + 1}</td><td>Value ${index + 1}</td></tr>`
+    ).join('');
+
+    await exportTextToPdf(
+      `<table><thead><tr><th>Feature</th><th>Value</th></tr></thead><tbody>${bodyRows}</tbody></table>`,
+      'long-table',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const bodyCalls = pageCalls.calls.filter(
+      (call) => typeof call.text === 'string' && /^Feature \d+$/.test(call.text)
+    );
+    const pagesWithBodyRows = Array.from(new Set(bodyCalls.map((call) => call.page)));
+
+    expect(pagesWithBodyRows.length).toBeGreaterThan(1);
+    expect(bodyCalls).toHaveLength(60);
+
+    for (const page of pagesWithBodyRows) {
+      const pageTexts = pageCalls.calls
+        .filter((call) => call.page === page)
+        .map((call) => call.text);
+      expect(pageTexts).toContain('Feature');
+      expect(pageTexts).toContain('Value');
+    }
+  });
+
+  it('applies GFM column alignment and auto-sizes columns from content', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<table><thead><tr>' +
+        '<th align="left">Left</th><th align="center">Center</th><th align="right">Right</th>' +
+        '</tr></thead><tbody><tr>' +
+        '<td align="left">A</td><td align="center">B</td><td align="right">C</td>' +
+        '</tr></tbody></table>',
+      'aligned-table',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const findCall = (text: string) =>
+      pageCalls.calls.find((call) => call.text === text);
+
+    const headerLeft = findCall('Left');
+    const headerCenter = findCall('Center');
+    const headerRight = findCall('Right');
+    expect(headerLeft?.x).toBeDefined();
+    expect(headerCenter?.x).toBeGreaterThan(headerLeft!.x!);
+    expect(headerRight?.x).toBeGreaterThan(headerCenter!.x!);
+
+    const cellLeft = findCall('A');
+    const cellCenter = findCall('B');
+    const cellRight = findCall('C');
+    expect(cellCenter?.x).toBeGreaterThan(cellLeft!.x!);
+    expect(cellRight?.x).toBeGreaterThan(cellCenter!.x!);
+  });
+
+  it('keeps long words intact by widening the content-heavy column', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+    const longWord = 'Implementation-dependent';
+    let observedWidth: number | undefined;
+
+    splitTextToSizeMock.mockImplementation((text: string, maxWidth?: number) => {
+      if (text === longWord) observedWidth = maxWidth;
+      return [text];
+    });
+
+    await exportTextToPdf(
+      '<table><thead><tr>' +
+        '<th>Feature</th><th>Standard Markdown</th><th>ChatGPT rendering</th>' +
+        '</tr></thead><tbody><tr>' +
+        `<td>${longWord}</td><td>Yes</td><td>Yes</td>` +
+        '</tr></tbody></table>',
+      'column-widths',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const requiredWidth = getTextWidthMock(longWord);
+    expect(observedWidth).toBeDefined();
+    expect(observedWidth!).toBeGreaterThanOrEqual(requiredWidth);
   });
 });
 

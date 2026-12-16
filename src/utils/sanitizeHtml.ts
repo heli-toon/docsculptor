@@ -36,6 +36,7 @@ const ALLOWED_TAGS = [
 ];
 
 const ALLOWED_ATTR = [
+  'align',
   'alt',
   'aria-describedby',
   'aria-hidden',
@@ -71,6 +72,7 @@ export const sanitizeHtml = (html: string): string =>
     // above unless they are declared URI-safe. Keep numeric/boolean GFM and
     // table attributes intact.
     ADD_URI_SAFE_ATTR: [
+      'align',
       'checked',
       'colspan',
       'disabled',

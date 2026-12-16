@@ -1,4 +1,5 @@
 import type { PdfSettings } from '../types';
+import { getTableCellAlignment } from './tableLayout';
 
 export const EXPORT_LIST_MARKER_CLASS = 'docsculptor-export-list-marker';
 export const EXPORT_CHECKBOX_CLASS = 'docsculptor-export-checkbox';
@@ -151,6 +152,53 @@ export const applyImageExportListStyles = (root: ParentNode): void => {
 
     element.style.paddingLeft = '0.1em';
     element.prepend(createListMarker(label));
+  }
+};
+
+/**
+ * Styles tables for image export. Tables may break between rows, but rows are
+ * kept intact, the header is marked as a repeating header group, and GFM
+ * alignment is applied inline so html2canvas honours it.
+ */
+export const applyImageExportTableStyles = (root: ParentNode): void => {
+  for (const table of Array.from(root.querySelectorAll('table'))) {
+    const element = table as HTMLElement;
+    element.style.width = '100%';
+    element.style.borderCollapse = 'collapse';
+    element.style.marginTop = '1.5em';
+    element.style.marginBottom = '1.5em';
+    element.style.pageBreakInside = 'auto';
+    element.style.breakInside = 'auto';
+  }
+
+  for (const head of Array.from(root.querySelectorAll('thead'))) {
+    const element = head as HTMLElement;
+    element.style.display = 'table-header-group';
+    element.style.borderBottom = '2px solid #d1d5db';
+    element.style.pageBreakAfter = 'avoid';
+    element.style.breakAfter = 'avoid';
+  }
+
+  for (const row of Array.from(root.querySelectorAll('tr'))) {
+    const element = row as HTMLElement;
+    element.style.pageBreakInside = 'avoid';
+    element.style.breakInside = 'avoid';
+  }
+
+  for (const cell of Array.from(root.querySelectorAll('th'))) {
+    const element = cell as HTMLElement;
+    element.style.border = '2px solid #d1d5db';
+    element.style.padding = '0.75rem';
+    element.style.backgroundColor = '#f3f4f6';
+    element.style.fontWeight = '600';
+    element.style.textAlign = getTableCellAlignment(element);
+  }
+
+  for (const cell of Array.from(root.querySelectorAll('td'))) {
+    const element = cell as HTMLElement;
+    element.style.border = '1px solid #d1d5db';
+    element.style.padding = '0.75rem';
+    element.style.textAlign = getTableCellAlignment(element);
   }
 };
 

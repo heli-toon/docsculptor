@@ -4,6 +4,7 @@ import {
   EXPORT_CHECKBOX_CLASS,
   EXPORT_LIST_MARKER_CLASS,
   applyImageExportListStyles,
+  applyImageExportTableStyles,
   applyImageExportTypography,
   getListDepth,
   getOrderedItemNumber,
@@ -74,6 +75,38 @@ describe('image export list markers', () => {
     expect(done.querySelector(`.${EXPORT_CHECKBOX_CLASS}`)?.textContent).toBe('✓');
     expect(todo.querySelector(`.${EXPORT_CHECKBOX_CLASS}`)?.textContent).toBe('');
     expect(markerFor(done)).toBeNull();
+  });
+});
+
+describe('image export table styling', () => {
+  it('preserves GFM alignment while allowing row-safe breaks and repeating headers', () => {
+    const root = createRoot(
+      '<table><thead><tr>' +
+        '<th align="left">Left</th><th align="center">Center</th><th align="right">Right</th>' +
+        '</tr></thead><tbody><tr>' +
+        '<td align="left">A</td><td align="center">B</td><td align="right">C</td>' +
+        '</tr></tbody></table>'
+    );
+
+    applyImageExportTableStyles(root);
+
+    const table = root.querySelector('table') as HTMLElement;
+    expect(table.style.pageBreakInside).toBe('auto');
+    expect(table.style.breakInside).toBe('auto');
+
+    const head = root.querySelector('thead') as HTMLElement;
+    expect(head.style.display).toBe('table-header-group');
+
+    const rows = Array.from(root.querySelectorAll('tr')) as HTMLElement[];
+    rows.forEach((row) => {
+      expect(row.style.pageBreakInside).toBe('avoid');
+      expect(row.style.breakInside).toBe('avoid');
+    });
+
+    expect(Array.from(root.querySelectorAll('th')).map((cell) => (cell as HTMLElement).style.textAlign))
+      .toEqual(['left', 'center', 'right']);
+    expect(Array.from(root.querySelectorAll('td')).map((cell) => (cell as HTMLElement).style.textAlign))
+      .toEqual(['left', 'center', 'right']);
   });
 });
 

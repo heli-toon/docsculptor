@@ -268,9 +268,22 @@
   }
 
   .preview-content pre,
-  .preview-content table,
   .preview-content blockquote,
   .preview-content img {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .preview-content table {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  .preview-content thead {
+    display: table-header-group;
+  }
+
+  .preview-content tr {
     break-inside: avoid;
     page-break-inside: avoid;
   }
