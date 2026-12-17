@@ -103,12 +103,12 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - Headings such as “2. Text Formatting”, “Complex Table”, “17. Emoji and Unicode”, and “Example Response” are stranded at the bottom of a page while their content starts on the next page.
 
 ### Deliverables
-- [ ] Replace `avoid-all` with targeted `avoid` selectors for headings-with-next-content, `pre`, `blockquote`, callouts, images, and table rows.
-- [ ] Add `break-after: avoid` / `page-break-after: avoid` to headings so they stay with the following paragraph, table, or code block.
-- [ ] Allow long tables, lists, and code blocks to split across pages instead of forcing them onto one page.
-- [ ] Add orphan/widow control for paragraphs and list items.
-- [ ] Preserve support for explicit `<!-- pagebreak -->` markers after the pagination changes.
-- [ ] Re-check the exported page count and target a reasonable reduction without content loss.
+- [x] Replace `avoid-all` with targeted `avoid` selectors for headings-with-next-content, `pre`, `blockquote`, callouts, images, and table rows.
+- [x] Add `break-after: avoid` / `page-break-after: avoid` to headings so they stay with the following paragraph, table, or code block.
+- [x] Allow long tables, lists, and code blocks to split across pages instead of forcing them onto one page.
+- [x] Add orphan/widow control for paragraphs and list items.
+- [x] Preserve support for explicit `<!-- pagebreak -->` markers after the pagination changes.
+- [x] Re-check the exported page count and target a reasonable reduction without content loss.
 
 ### Acceptance Check
 - [ ] Export `showcase.md` and confirm no page has an unexplained blank gap larger than roughly one third of the page.

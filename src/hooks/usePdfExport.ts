@@ -11,6 +11,10 @@ import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChro
 import { renderMermaidInHtml } from '../utils/mermaid';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { paginateTablesForImageExport } from '../utils/imageTablePagination';
+import {
+  applyImageExportPagination,
+  IMAGE_EXPORT_AVOID_SELECTORS,
+} from '../utils/imagePagination';
 import { buildImageExportStyles } from '../styles/previewContentStyles';
 import {
   applyImageExportListStyles,
@@ -90,6 +94,7 @@ export const usePdfExport = () => {
       (hr as HTMLElement).style.marginTop = '2em';
       (hr as HTMLElement).style.marginBottom = '2em';
       (hr as HTMLElement).style.borderTop = '2px solid #d1d5db';
+      (hr as HTMLElement).style.breakInside = 'avoid';
       (hr as HTMLElement).style.pageBreakInside = 'avoid';
     });
 
@@ -164,6 +169,7 @@ export const usePdfExport = () => {
       callout.style.borderRadius = '0 6px 6px 0';
       callout.style.backgroundColor = palette.background;
       callout.style.fontStyle = 'normal';
+      callout.style.breakInside = 'avoid';
       callout.style.pageBreakInside = 'avoid';
 
       const title = callout.querySelector<HTMLElement>('.docsculptor-callout-title');
@@ -194,6 +200,7 @@ export const usePdfExport = () => {
       block.style.margin = '1.5em 0';
       block.style.padding = '0.5em';
       block.style.textAlign = 'center';
+      block.style.breakInside = 'avoid';
       block.style.pageBreakInside = 'avoid';
       block.querySelectorAll<SVGElement>('svg').forEach((svg) => {
         svg.style.maxWidth = '100%';
@@ -241,6 +248,14 @@ export const usePdfExport = () => {
       });
     });
 
+    // Keep images intact instead of slicing them across pages.
+    element.querySelectorAll<HTMLElement>('img').forEach((image) => {
+      image.style.maxWidth = '100%';
+      image.style.height = 'auto';
+      image.style.breakInside = 'avoid';
+      image.style.pageBreakInside = 'avoid';
+    });
+
     // html2canvas cannot paint ::marker, so inject real bullet/number markers
     // (and visible task-list checkboxes) after all list padding is finalised.
     applyImageExportListStyles(element);
@@ -251,24 +266,26 @@ export const usePdfExport = () => {
     element.style.padding = '20px';
     element.style.pageBreakInside = 'auto';
 
-    // Measure tables in a hidden host matching html2pdf's container width so
-    // long tables can be split into page-sized chunks with repeated headers.
-    if (element.querySelector('table')) {
-      const measureHost = document.createElement('div');
-      measureHost.setAttribute('aria-hidden', 'true');
-      measureHost.style.position = 'absolute';
-      measureHost.style.left = '-100000px';
-      measureHost.style.top = '0';
-      measureHost.style.width = `${innerWidthPx}px`;
-      measureHost.style.pointerEvents = 'none';
-      measureHost.style.visibility = 'hidden';
-      document.body.appendChild(measureHost);
-      measureHost.appendChild(element);
-      try {
+    // Measure content in a hidden host matching html2pdf's container width so
+    // long tables can be split into page-sized chunks with repeated headers and
+    // headings/paragraphs can be kept away from page boundaries.
+    const measureHost = document.createElement('div');
+    measureHost.setAttribute('aria-hidden', 'true');
+    measureHost.style.position = 'absolute';
+    measureHost.style.left = '-100000px';
+    measureHost.style.top = '0';
+    measureHost.style.width = `${innerWidthPx}px`;
+    measureHost.style.pointerEvents = 'none';
+    measureHost.style.visibility = 'hidden';
+    document.body.appendChild(measureHost);
+    measureHost.appendChild(element);
+    try {
+      if (element.querySelector('table')) {
         paginateTablesForImageExport(element, pageHeightPx);
-      } finally {
-        measureHost.remove();
       }
+      applyImageExportPagination(element, pageHeightPx);
+    } finally {
+      measureHost.remove();
     }
 
     onProgress(30);
@@ -291,8 +308,12 @@ export const usePdfExport = () => {
         orientation: settings.orientation
       },
       pagebreak: {
-        mode: ['avoid-all', 'css', 'legacy'],
+        // Avoid-all pushed whole blocks to the next page and left large gaps.
+        // Keep CSS-driven breaks and only avoid splitting the specific blocks
+        // that should stay intact (longer ones still split naturally).
+        mode: ['css', 'legacy'],
         before: `.${PAGE_BREAK_CLASS}`,
+        avoid: IMAGE_EXPORT_AVOID_SELECTORS,
       },
       enableLinks: false
     };

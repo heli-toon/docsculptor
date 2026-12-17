@@ -62,6 +62,10 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
         color: #111827;
         margin-top: 2em;
         margin-bottom: 0.8em;
+        break-after: avoid;
+        page-break-after: avoid;
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
       .dark .preview-content h1,
       .dark .preview-content h2,
@@ -100,6 +104,8 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
       /* Body copy */
       .preview-content p {
         margin: 0.85em 0;
+        orphans: 2;
+        widows: 2;
       }
       .preview-content strong {
         font-weight: 700;
@@ -126,6 +132,8 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
       .preview-content li {
         margin: 0.3em 0;
         padding-left: 0.1em;
+        orphans: 2;
+        widows: 2;
       }
       .preview-content li > p {
         margin: 0.35em 0;
@@ -177,6 +185,8 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
         color: #374151;
         font-style: normal;
         quotes: none;
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
       .preview-content blockquote > :first-child {
         margin-top: 0;
@@ -410,6 +420,8 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
         background-color: #f8fafc;
         line-height: 1.55;
         overflow-x: auto;
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
       .dark .preview-content pre {
         border-color: #1f2937;
@@ -499,6 +511,8 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
         margin-bottom: 1.5em;
         max-width: 100%;
         height: auto;
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
     `;
 

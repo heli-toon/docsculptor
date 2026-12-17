@@ -293,6 +293,18 @@ export const applyImageExportTypography = (
     element.style.color = '#111827';
     if (metrics.borderBottom) element.style.borderBottom = metrics.borderBottom;
     if (metrics.paddingBottom) element.style.paddingBottom = metrics.paddingBottom;
+    // Keep headings attached to the content that follows them and never split
+    // a heading across a page boundary.
+    element.style.breakAfter = 'avoid';
+    element.style.pageBreakAfter = 'avoid';
+    element.style.breakInside = 'avoid';
+    element.style.pageBreakInside = 'avoid';
+  }
+
+  for (const textBlock of Array.from(root.querySelectorAll('p, li'))) {
+    const element = textBlock as HTMLElement;
+    element.style.orphans = '2';
+    element.style.widows = '2';
   }
 
   for (const quote of Array.from(root.querySelectorAll('blockquote'))) {
@@ -306,6 +318,8 @@ export const applyImageExportTypography = (
     element.style.backgroundColor = '#eff6ff';
     element.style.color = '#374151';
     element.style.fontStyle = 'normal';
+    element.style.breakInside = 'avoid';
+    element.style.pageBreakInside = 'avoid';
   }
 
   for (const anchor of Array.from(root.querySelectorAll('a'))) {
@@ -378,6 +392,7 @@ export const applyImageExportTypography = (
     element.style.overflowY = 'hidden';
     element.style.setProperty('scrollbar-width', 'none');
     element.style.setProperty('-ms-overflow-style', 'none');
+    element.style.breakInside = 'avoid';
     element.style.pageBreakInside = 'avoid';
   }
 };

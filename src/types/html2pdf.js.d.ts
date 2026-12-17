@@ -50,7 +50,9 @@ declare module 'html2pdf.js' {
     };
     pagebreak?: {
       mode?: string[];
-      before?: string;
+      before?: string | string[];
+      after?: string | string[];
+      avoid?: string | string[];
     };
   }
 

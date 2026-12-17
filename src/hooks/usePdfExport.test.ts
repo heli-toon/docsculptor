@@ -101,9 +101,21 @@ describe('usePdfExport Image Mode page breaks', () => {
     const pagebreakOption = capturedState.options?.pagebreak as {
       mode?: string[];
       before?: string;
+      avoid?: string[];
     };
     expect(pagebreakOption.before).toBe('.docsculptor-page-break');
     expect(pagebreakOption.mode).toContain('css');
+    expect(pagebreakOption.mode).not.toContain('avoid-all');
+    expect(pagebreakOption.avoid).toEqual(
+      expect.arrayContaining([
+        'pre',
+        'blockquote',
+        '.docsculptor-callout',
+        '.docsculptor-mermaid',
+        'img',
+        'tr',
+      ])
+    );
 
     const breakEl = capturedState.element?.querySelector('.docsculptor-page-break') as HTMLElement | null;
     expect(breakEl).not.toBeNull();
@@ -179,6 +191,14 @@ describe('usePdfExport Image Mode page breaks', () => {
     ).map((heading) => (heading as HTMLElement).style.fontSize);
     expect(headingSizes).toEqual(['24px', '21.12px', '18.72px', '16.8px', '15.12px', '14px']);
     expect((element.querySelector('h1') as HTMLElement).style.borderBottom).toContain('1px');
+
+    const heading = element.querySelector('h2') as HTMLElement;
+    expect(heading.style.breakAfter).toBe('avoid');
+    expect(heading.style.pageBreakAfter).toBe('avoid');
+    expect(heading.style.breakInside).toBe('avoid');
+    const paragraph = element.querySelector('p') as HTMLElement;
+    expect(paragraph.style.orphans).toBe('2');
+    expect(paragraph.style.widows).toBe('2');
 
     const markers = Array.from(
       element.querySelectorAll('.docsculptor-export-list-marker')
