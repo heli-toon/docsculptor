@@ -16,6 +16,7 @@ import { VFile } from 'vfile';
 import type { PdfSettings } from '../types';
 import { remarkPageBreak, replaceHtmlPageBreaks } from '../utils/pageBreak';
 import { remarkCallouts } from '../utils/callouts';
+import { normalizeMathDelimiters } from '../utils/mathDelimiters';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 export async function renderDocumentToHtml(
@@ -56,7 +57,7 @@ export async function renderDocumentToHtml(
     .use(rehypeHighlight)
     .use(rehypeStringify);
 
-  const file = new VFile(markdownContent);
+  const file = new VFile(normalizeMathDelimiters(markdownContent));
   const result = await processor.process(file);
   return sanitizeHtml(result.toString());
 }

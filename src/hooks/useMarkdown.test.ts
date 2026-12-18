@@ -98,6 +98,70 @@ describe('GFM table alignment', () => {
   });
 });
 
+describe('Pandoc/ChatGPT-style math delimiters', () => {
+  it('renders inline and display math through KaTeX with escaped underscores normalized', async () => {
+    const html = await renderDocumentToHtml(
+      [
+        'Quadratic: \\\\(x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\\\\).',
+        '',
+        '\\\\[ \\sum\\_{i=1}^{n} i = \\frac{n(n+1)}{2} \\\\]',
+        '',
+        '\\\\[ \\int_a^b f(x)\\\\,dx = F(b)-F(a) \\\\]',
+      ].join('\n'),
+      'markdown'
+    );
+    const container = toContainer(html);
+
+    expect(container.querySelector('.katex')).not.toBeNull();
+    expect(container.querySelector('.katex-display')).not.toBeNull();
+    expect(container.querySelectorAll('.katex-display')).toHaveLength(2);
+    expect(html).not.toContain('\\\\(');
+    expect(html).not.toContain('\\\\[');
+
+    const annotations = Array.from(container.querySelectorAll('annotation')).map(
+      (node) => node.textContent
+    );
+    expect(annotations).toContain('x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}');
+    expect(annotations).toContain('\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}');
+    expect(annotations).toContain('\\int_a^b f(x)\\,dx = F(b)-F(a)');
+  });
+
+  it('renders matrices with intact MathML rows and columns', async () => {
+    const html = await renderDocumentToHtml(
+      '\\\\[ A = \\begin{bmatrix} 1 & 2 & 3 \\\\\\ 4 & 5 & 6 \\\\\\ 7 & 8 & 9 \\end{bmatrix} \\\\]',
+      'markdown'
+    );
+    const container = toContainer(html);
+
+    expect(container.querySelector('.katex-display')).not.toBeNull();
+    expect(container.querySelectorAll('math mtable mtr')).toHaveLength(3);
+    expect(container.querySelectorAll('math mtable mtd')).toHaveLength(9);
+    expect(container.querySelector('annotation')?.textContent).toBe(
+      'A = \\begin{bmatrix} 1 & 2 & 3 \\\\ 4 & 5 & 6 \\\\ 7 & 8 & 9 \\end{bmatrix}'
+    );
+  });
+
+  it('does not convert math inside fenced code blocks, inline code, or existing dollar math', async () => {
+    const html = await renderDocumentToHtml(
+      [
+        '`\\(not math\\)`',
+        '',
+        '```',
+        '\\[not display math\\]',
+        '```',
+        '',
+        '$a + b$',
+      ].join('\n'),
+      'markdown'
+    );
+    const container = toContainer(html);
+
+    expect(container.querySelector('.katex')).not.toBeNull();
+    expect(container.querySelector('code')?.textContent).toContain('\\(not math\\)');
+    expect(container.querySelector('pre')?.textContent).toContain('\\[not display math\\]');
+  });
+});
+
 describe('GFM footnotes', () => {
   it('keeps footnote sections, references, and back-links while stripping data attributes', async () => {
     const html = await renderDocumentToHtml(

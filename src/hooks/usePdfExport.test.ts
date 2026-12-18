@@ -228,6 +228,26 @@ describe('usePdfExport Image Mode page breaks', () => {
     expect(pre.style.overflow).toBe('hidden');
   });
 
+  it('keeps KaTeX math markup and display styling in the image export element', async () => {
+    const { result } = renderHook(() => usePdfExport());
+
+    await result.current.exportToPdf(
+      '<div class="math-display"><span class="katex-display"><span class="katex">' +
+        '<span class="katex-html"><span class="mord">x</span></span></span></span></div>' +
+        '<p>Inline <span class="katex"><span class="katex-html">E = mc^2</span></span></p>',
+      'math-export',
+      { ...DEFAULT_PDF_SETTINGS, exportMode: 'image' }
+    );
+
+    const element = capturedState.element!;
+    const display = element.querySelector('.katex-display') as HTMLElement | null;
+    expect(display).not.toBeNull();
+    expect(display?.style.display).toBe('block');
+    expect(display?.style.textAlign).toBe('center');
+    expect(element.querySelector('.katex')).not.toBeNull();
+    expect(capturedState.styleTextAtCapture).toContain('.preview-content .katex-display');
+  });
+
   it('exports tables with GFM alignment, row-safe breaks, and repeating header groups', async () => {
     const { result } = renderHook(() => usePdfExport());
 

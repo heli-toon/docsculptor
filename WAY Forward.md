@@ -125,12 +125,12 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - The source also contains `\sum\_{i=1}^{n}`, `\\\` matrix row separators, and `\,` spacing commands, so delimiter normalization must not corrupt the LaTeX payload.
 
 ### Deliverables
-- [ ] Add a preprocessing/plugin step that converts `\(...\)` to inline math and `\[...\]` to display math before `remark-math`.
-- [ ] Handle the escaped forms (`\_`, `\\`, `\*`) correctly so the rendered math is not altered.
-- [ ] Skip normalization inside fenced code blocks, inline code spans, and existing `$...$` math to avoid double conversion.
-- [ ] Add unit tests for inline/display math, fractions, square roots, summations, matrices, integrals, and escaped underscores.
-- [ ] Confirm the Image PDF path includes the KaTeX stylesheet and renders the equations.
-- [ ] Keep the Text PDF fallback notice for math instead of dumping raw LaTeX.
+- [x] Add a preprocessing/plugin step that converts `\(...\)` to inline math and `\[...\]` to display math before `remark-math`.
+- [x] Handle the escaped forms (`\_`, `\\`, `\*`) correctly so the rendered math is not altered.
+- [x] Skip normalization inside fenced code blocks, inline code spans, and existing `$...$` math to avoid double conversion.
+- [x] Add unit tests for inline/display math, fractions, square roots, summations, matrices, integrals, and escaped underscores.
+- [x] Confirm the Image PDF path includes the KaTeX stylesheet and renders the equations.
+- [x] Keep the Text PDF fallback notice for math instead of dumping raw LaTeX.
 
 ### Acceptance Check
 - [ ] Section 10 of `showcase.md` renders the quadratic formula, Pythagorean theorem, Gaussian distribution, summation, matrix, and integral as typeset math in the preview and Image PDF.

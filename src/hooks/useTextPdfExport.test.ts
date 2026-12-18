@@ -179,6 +179,30 @@ describe('useTextPdfExport rich Markdown fallbacks', () => {
     expect(setTextColorMock).toHaveBeenCalledWith(217, 119, 6);
   });
 
+  it('renders a clear math fallback notice instead of raw LaTeX for inline and display math', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<p>Inline ' +
+        '<span class="katex"><span class="katex-mathml"><math><semantics>' +
+        '<annotation encoding="application/x-tex">x = \\frac{-b}{2a}</annotation>' +
+        '</semantics></math></span><span class="katex-html">x = -b / 2a</span></span>' +
+        ' equation.</p>' +
+        '<div class="math-display"><span class="katex-display">' +
+        '<span class="katex"><span class="katex-mathml"><math><semantics>' +
+        '<annotation>\\begin{bmatrix} 1 &amp; 2 \\\\ 3 &amp; 4 \\end{bmatrix}</annotation>' +
+        '</semantics></math></span></span></span></div>',
+      'math-fallback',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const text = renderedText().join('\n');
+    expect(text).toContain('[Mathematical Equation - View in Image PDF mode]');
+    expect(text).not.toContain('\\frac');
+    expect(text).not.toContain('\\begin{bmatrix}');
+    expect(text).not.toContain('x = \\frac{-b}{2a}');
+  });
+
   it('renders a clear Mermaid fallback notice plus the diagram source', async () => {
     const { exportTextToPdf } = useTextPdfExport();
 

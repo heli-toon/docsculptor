@@ -135,6 +135,8 @@ export const useTextPdfExport = () => {
         return cleaned.trim();
       };
 
+      const MATH_FALLBACK_TEXT = '[Mathematical Equation - View in Image PDF mode]';
+
       // Get clean text content while preserving HTML entities
       const getCleanTextContent = (
         element: Element,
@@ -144,6 +146,14 @@ export const useTextPdfExport = () => {
         // Create a temporary div to decode HTML entities properly
         const tempDiv = document.createElement('div');
         tempDiv.innerHTML = element.innerHTML;
+
+        // Never leak KaTeX's hidden MathML/TeX annotations into the text PDF;
+        // replace every inline equation with the same clear fallback notice
+        // used for display equations.
+        tempDiv.querySelectorAll('.katex').forEach((math) => {
+          math.replaceWith(document.createTextNode(` ${MATH_FALLBACK_TEXT} `));
+        });
+
         const textContent = tempDiv.textContent || tempDiv.innerText || '';
         return cleanText(textContent, preserveSpacing, unicode);
       };
@@ -626,7 +636,7 @@ export const useTextPdfExport = () => {
               pdf.setTextColor(80, 80, 80);
               
               // Center the placeholder
-              const placeholderText = '[Mathematical Equation - View in Image PDF mode]';
+              const placeholderText = MATH_FALLBACK_TEXT;
               const textWidth = pdf.getTextWidth(placeholderText);
               const centerX = (pageWidth - textWidth) / 2;
               
