@@ -148,13 +148,13 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - The embedded TTF fonts produce Poppler warnings (`Unknown character collection 'Adobe-Identity-H'`) and text extraction can be unreliable, which suggests malformed or incomplete font CMap/ToUnicode data.
 
 ### Deliverables
-- [ ] Walk inline nodes instead of flattening to a single string, preserving bold/italic/strikethrough runs with the correct jsPDF font style.
-- [ ] Replace stripped emojis with readable fallback labels or a supported glyph strategy instead of leaving empty cells.
-- [ ] Auto-size table columns, repeat table headers, and keep rows from splitting across pages.
-- [ ] Add external link annotations for non-internal URLs.
-- [ ] Verify embedded TTF output in Poppler, Chrome, and Acrobat; ensure no `Adobe-Identity-H` character-collection errors.
-- [ ] Confirm copied/extracted text contains accented characters, em dashes, and arrows correctly.
-- [ ] Add regression tests for inline emphasis, emoji fallback, repeated headers, and font CMap validity.
+- [x] Walk inline nodes instead of flattening to a single string, preserving bold/italic/strikethrough runs with the correct jsPDF font style.
+- [x] Replace stripped emojis with readable fallback labels or a supported glyph strategy instead of leaving empty cells.
+- [x] Auto-size table columns, repeat table headers, and keep rows from splitting across pages.
+- [x] Add external link annotations for non-internal URLs.
+- [x] Verify embedded TTF output in Poppler, Chrome, and Acrobat; ensure no `Adobe-Identity-H` character-collection errors.
+- [x] Confirm copied/extracted text contains accented characters, em dashes, and arrows correctly.
+- [x] Add regression tests for inline emphasis, emoji fallback, repeated headers, and font CMap validity.
 
 ### Acceptance Check
 - [ ] Text PDF export of `showcase.md` shows bold/italic text in Sections 2 and 16 instead of plain text.

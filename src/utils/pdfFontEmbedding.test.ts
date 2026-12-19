@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PDF_SETTINGS } from './settingsStorage';
 import {
   clearEmbeddedFontCache,
+  fixPdfFontCharacterCollections,
   registerEmbeddedPdfFonts,
 } from './pdfFontEmbedding';
 
@@ -55,6 +56,11 @@ describe('embedded PDF fonts', () => {
       'LiberationSans-Italic.ttf',
       'LiberationSans',
       'italic'
+    );
+    expect(pdf.addFont).toHaveBeenCalledWith(
+      'LiberationSans-Bold.ttf',
+      'LiberationSans',
+      'bolditalic'
     );
     expect(pdf.addFont).toHaveBeenCalledWith(
       'LiberationMono-Regular.ttf',
@@ -144,5 +150,30 @@ describe('embedded PDF fonts', () => {
     expect(fonts.unicode.body).toBe(true);
     expect(pdf.addFont).toHaveBeenCalledWith('Inter-Regular.ttf', 'Inter', 'normal');
     expect(pdf.addFont).toHaveBeenCalledWith('LiberationMono-Regular.ttf', 'LiberationMono', 'normal');
+  });
+});
+
+describe('PDF font character collection post-processing', () => {
+  const encode = (text: string) => new TextEncoder().encode(text);
+  const decode = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes);
+
+  it('rewrites jsPDF Identity-H CID ordering names to the standard Identity ordering', () => {
+    const input = encode(
+      '%PDF-1.7\n' +
+        '/CIDSystemInfo << /Supplement 0 /Registry (Adobe) /Ordering (Identity-H) >>\n' +
+        '/CIDSystemInfo << /Ordering (Identity-H) >>\n' +
+        '/CIDSystemInfo << /Ordering (Adobe-Identity-H) >>\n'
+    );
+
+    const output = decode(fixPdfFontCharacterCollections(input));
+
+    expect(output).not.toContain('Identity-H');
+    expect(output.match(/\/Ordering \(Identity\)/g)).toHaveLength(3);
+  });
+
+  it('returns the original bytes when no Identity-H ordering is present', () => {
+    const input = encode('%PDF-1.7\n/Ordering (Identity)\n');
+
+    expect(fixPdfFontCharacterCollections(input)).toBe(input);
   });
 });

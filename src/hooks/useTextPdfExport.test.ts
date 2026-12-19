@@ -20,6 +20,8 @@ const {
   linkMock,
   addFileToVFSMock,
   addFontMock,
+  outputMock,
+  downloadBlobMock,
   pageCalls,
 } = vi.hoisted(() => {
   const state = { currentPage: 1, totalPages: 1 };
@@ -55,6 +57,10 @@ const {
     linkMock: vi.fn(),
     addFileToVFSMock: vi.fn(),
     addFontMock: vi.fn(),
+    outputMock: vi.fn(
+      () => new Blob(['%PDF-1.4\n/CIDSystemInfo << /Ordering (Identity-H) >>\n'])
+    ),
+    downloadBlobMock: vi.fn(),
     pageCalls: { state, calls },
   };
 });
@@ -86,7 +92,12 @@ vi.mock('jspdf', () => ({
     save = saveMock;
     addFileToVFS = addFileToVFSMock;
     addFont = addFontMock;
+    output = outputMock;
   },
+}));
+
+vi.mock('../utils/download', () => ({
+  downloadBlob: downloadBlobMock,
 }));
 
 import { useTextPdfExport } from './useTextPdfExport';
@@ -115,6 +126,8 @@ describe('useTextPdfExport manual page breaks', () => {
     pageCalls.calls.length = 0;
     addPageMock.mockClear();
     saveMock.mockClear();
+    outputMock.mockClear();
+    downloadBlobMock.mockClear();
 
     const { exportTextToPdf } = useTextPdfExport();
 
@@ -125,7 +138,8 @@ describe('useTextPdfExport manual page breaks', () => {
     );
 
     expect(addPageMock).toHaveBeenCalledTimes(1);
-    expect(saveMock).toHaveBeenCalledWith('sections.pdf');
+    expect(outputMock).toHaveBeenCalledWith('blob');
+    expect(downloadBlobMock).toHaveBeenCalledWith(expect.any(Blob), 'sections.pdf');
 
     const sectionOneCall = pageCalls.calls.find((c) =>
       Array.isArray(c.text) ? c.text.includes('Section One') : c.text === 'Section One'
@@ -159,6 +173,8 @@ describe('useTextPdfExport rich Markdown fallbacks', () => {
     splitTextToSizeMock.mockClear();
     getTextWidthMock.mockClear();
     linkMock.mockClear();
+    outputMock.mockClear();
+    downloadBlobMock.mockClear();
   });
 
   const renderedText = (): string[] =>
@@ -349,6 +365,119 @@ describe('useTextPdfExport rich Markdown fallbacks', () => {
     expect(observedWidth).toBeDefined();
     expect(observedWidth!).toBeGreaterThanOrEqual(requiredWidth);
   });
+
+  it('preserves bold, italic, bold-italic, strikethrough, and inline-code runs', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<p>Plain <strong>bold</strong> <em>italic</em> ' +
+        '<strong><em>both</em></strong> <del>gone</del> <code>code()</code></p>',
+      'inline-styles',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const texts = renderedText().map((text) => text.trim()).filter(Boolean);
+    expect(texts).toContain('Plain');
+    expect(texts).toContain('bold');
+    expect(texts).toContain('italic');
+    expect(texts).toContain('both');
+    expect(texts).toContain('gone');
+    expect(texts).toContain('code()');
+    expect(renderedText().some((text) => text.includes('Plain bold italic'))).toBe(false);
+
+    expect(setFontMock).toHaveBeenCalledWith('helvetica', 'bold');
+    expect(setFontMock).toHaveBeenCalledWith('helvetica', 'italic');
+    expect(setFontMock).toHaveBeenCalledWith('helvetica', 'bolditalic');
+    expect(setFontMock).toHaveBeenCalledWith('courier', 'normal');
+    expect(lineMock).toHaveBeenCalled();
+  });
+
+  it('preserves formatted runs inside table cells', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<table><thead><tr><th>Feature</th><th>Description</th></tr></thead><tbody>' +
+        '<tr><td><strong>Bold</strong></td><td><em>Italic</em> <del>Old</del></td></tr>' +
+        '</tbody></table>',
+      'table-styles',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const text = renderedText().join(' ');
+    expect(text).toContain('Bold');
+    expect(text).toContain('Italic');
+    expect(text).toContain('Old');
+    expect(setFontMock).toHaveBeenCalledWith('helvetica', 'italic');
+    expect(lineMock).toHaveBeenCalled();
+  });
+
+  it('replaces emoji with readable fallback labels instead of empty cells', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<table><thead><tr><th>Symbol</th><th>Meaning</th></tr></thead><tbody>' +
+        '<tr><td>🚀</td><td>Deployment</td></tr>' +
+        '<tr><td>⚠️</td><td>Warning</td></tr>' +
+        '<tr><td>🧑</td><td>Unknown</td></tr>' +
+        '</tbody></table>',
+      'emoji-fallback',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    const text = renderedText().join('\n');
+    expect(text).toContain('[rocket]');
+    expect(text).toContain('[warning]');
+    expect(text).toContain('[emoji]');
+  });
+
+  it('adds external URL annotations and keeps internal anchor annotations', async () => {
+    const { exportTextToPdf } = useTextPdfExport();
+
+    await exportTextToPdf(
+      '<p>Read <a href="https://example.com/docs">this guide</a> or ' +
+        '<a href="mailto:team@example.com">email us</a>. ' +
+        'Jump <a href="#target-heading">here</a>.</p>' +
+        '<h1 id="target-heading">Target</h1>',
+      'links',
+      DEFAULT_PDF_SETTINGS
+    );
+
+    expect(linkMock).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      { url: 'https://example.com/docs' }
+    );
+    expect(linkMock).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      { url: 'mailto:team@example.com' }
+    );
+    expect(linkMock).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Number),
+      { pageNumber: 1, top: expect.any(Number) }
+    );
+  });
+
+  it('rewrites the embedded font character collection before returning a PDF blob', async () => {
+    const { exportTextToPdfBlob } = useTextPdfExport();
+
+    const blob = await exportTextToPdfBlob(
+      '<p>Text with embedded fonts</p>',
+      'cmap',
+      DEFAULT_PDF_SETTINGS
+    );
+    const text = await blob.text();
+
+    expect(text).toContain('/Ordering (Identity)');
+    expect(text).not.toContain('/Ordering (Identity-H)');
+  });
 });
 
 describe('useTextPdfExport embedded Unicode fonts', () => {
@@ -363,6 +492,8 @@ describe('useTextPdfExport embedded Unicode fonts', () => {
     saveMock.mockClear();
     addFileToVFSMock.mockClear();
     addFontMock.mockClear();
+    outputMock.mockClear();
+    downloadBlobMock.mockClear();
   };
 
   it('embeds Liberation TTF fonts and preserves accents, em dashes, and arrows', async () => {

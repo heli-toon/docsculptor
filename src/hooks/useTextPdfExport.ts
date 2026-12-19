@@ -1,8 +1,12 @@
 import jsPDF from 'jspdf';
 import { CALLOUT_STYLES, getCalloutType } from '../constants/callouts';
 import type { PdfSettings } from '../types';
+import { downloadBlob } from '../utils/download';
 import { isPageBreakElement } from '../utils/pageBreak';
-import { registerEmbeddedPdfFonts } from '../utils/pdfFontEmbedding';
+import {
+  fixPdfFontCollectionsBlob,
+  registerEmbeddedPdfFonts,
+} from '../utils/pdfFontEmbedding';
 import { formatPdfDate, resolveDocumentTitle } from '../utils/pdfTokens';
 import { renderPdfCoverPage, renderPdfRunningChrome } from '../utils/pdfPageChrome';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
@@ -11,6 +15,78 @@ import {
   getTableCellAlignment,
   type TableCellAlignment,
 } from '../utils/tableLayout';
+
+const EMOJI_FALLBACK_LABELS: Record<string, string> = {
+  '🚀': '[rocket]',
+  '💻': '[laptop]',
+  '📊': '[chart]',
+  '🔒': '[lock]',
+  '⚡': '[bolt]',
+  '✅': '[check]',
+  '❌': '[cross]',
+  '⚠': '[warning]',
+  '🌍': '[globe]',
+  '✨': '[sparkles]',
+  '🎨': '[art]',
+  '📱': '[phone]',
+  '🔥': '[fire]',
+  '💡': '[idea]',
+  '🎯': '[target]',
+  '🌟': '[star]',
+  '😀': '[grin]',
+  '😊': '[smile]',
+  '❤': '[heart]',
+};
+
+const EMOJI_SEQUENCE_PATTERN =
+  /(?:\p{Extended_Pictographic}|[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}])\uFE0F?(?:\u200D(?:\p{Extended_Pictographic}|[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}])\uFE0F?)*/gu;
+
+const replaceEmojiFallbacks = (text: string): string =>
+  text.replace(EMOJI_SEQUENCE_PATTERN, (match) => {
+    const base = Array.from(match).find(
+      (character) => character !== '\uFE0F' && character !== '\u200D'
+    );
+    if (!base) return '';
+    if (base === '©' || base === '®' || base === '™') return match;
+    return EMOJI_FALLBACK_LABELS[base] ?? '[emoji]';
+  });
+
+type InlineFontStyle = 'normal' | 'bold' | 'italic' | 'bolditalic';
+
+interface InlineRun {
+  text: string;
+  fontFamily: string;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strike: boolean;
+  isCode: boolean;
+  unicode: boolean;
+  href?: string;
+}
+
+interface PlacedSegment extends InlineRun {
+  width: number;
+}
+
+type RenderedLine = PlacedSegment[];
+
+const resolveInlineFontStyle = (run: Pick<InlineRun, 'bold' | 'italic'>): InlineFontStyle => {
+  if (run.bold && run.italic) return 'bolditalic';
+  if (run.bold) return 'bold';
+  if (run.italic) return 'italic';
+  return 'normal';
+};
+
+const sameInlineRunStyle = (a: InlineRun, b: InlineRun): boolean =>
+  a.fontFamily === b.fontFamily &&
+  a.bold === b.bold &&
+  a.italic === b.italic &&
+  a.underline === b.underline &&
+  a.strike === b.strike &&
+  a.isCode === b.isCode &&
+  a.unicode === b.unicode &&
+  a.href === b.href;
 
 export const useTextPdfExport = () => {
   const generateTextPdf = async (
@@ -91,9 +167,16 @@ export const useTextPdfExport = () => {
       };
 
       // Clean text function
-      const cleanText = (text: string, preserveSpacing = false, unicode = false): string => {
-        let cleaned = text
-          // Remove pictographic emojis: embedded TTF families have no glyphs for them
+      const cleanText = (
+        text: string,
+        preserveSpacing = false,
+        unicode = false,
+        trim = true
+      ): string => {
+        // Embedded fonts have no color-emoji glyphs. Replace pictographs with
+        // readable fallback labels before stripping any remaining unsupported
+        // characters so emoji-only cells never become blank.
+        let cleaned = replaceEmojiFallbacks(text)
           .replace(/[\u{1F000}-\u{1FAFF}]/gu, '')
           .replace(/[\u{FE00}-\u{FE0F}]/gu, '')
           .replace(/[\u{E000}-\u{F8FF}]/gu, '')
@@ -104,7 +187,6 @@ export const useTextPdfExport = () => {
             .replace(/[\u{2600}-\u{27FF}]/gu, '') // Miscellaneous symbols
             .replace(/[\u{1F900}-\u{1FAFF}]/gu, '') // Extended symbols and pictographs
             .replace(/[\u{2000}-\u{206F}]/gu, '') // General punctuation that might contain emoji modifiers
-            .replace(/[✨🎨💻🚀📱⚡🔥💡🎯📊🌟]/gu, '')
             // Replace arrows and special characters
             .replace(/→/g, '->')
             .replace(/←/g, '<-')
@@ -125,14 +207,14 @@ export const useTextPdfExport = () => {
 
           // WinAnsi fonts cannot measure accented text reliably, so strip
           // unsupported edge characters. Embedded Unicode fonts keep them.
-          if (!unicode) {
+          if (!unicode && trim) {
             cleaned = cleaned
-              .replace(/^[^\w\s<>]+/, '') // Remove non-word, non-space chars at start (keep < >)
-              .replace(/[^\w\s.!?;:,\-()<>]+$/, ''); // Remove non-word chars at end (keep punctuation and < >)
+              .replace(/^[^\w\s<>\u005B\u005D]+/, '') // Remove non-word, non-space chars at start (keep < > [])
+              .replace(/[^\w\s.!?;:,\-()<>\u005B\u005D]+$/, ''); // Remove non-word chars at end (keep punctuation and < >)
           }
         }
 
-        return cleaned.trim();
+        return trim ? cleaned.trim() : cleaned;
       };
 
       const MATH_FALLBACK_TEXT = '[Mathematical Equation - View in Image PDF mode]';
@@ -169,22 +251,317 @@ export const useTextPdfExport = () => {
         y: number;
         width: number;
         height: number;
-        targetId: string;
+        targetId?: string;
+        url?: string;
       };
 
       const headingPositions = new Map<string, PdfPosition>();
       const pendingPdfLinks: PendingPdfLink[] = [];
 
+      interface InlineBaseState {
+        fontFamily: string;
+        bold: boolean;
+        italic: boolean;
+        unicode: boolean;
+      }
+
+      const collectInlineRuns = (root: Element, base: InlineBaseState): InlineRun[] => {
+        const runs: InlineRun[] = [];
+
+        const appendText = (
+          text: string,
+          state: InlineBaseState & { underline?: boolean; strike?: boolean; isCode?: boolean; href?: string }
+        ) => {
+          if (!text) return;
+          const isLineBreak = text === '\n';
+          const cleaned = isLineBreak ? text : cleanText(text, false, state.unicode, false);
+          if (!cleaned) return;
+
+          const run: InlineRun = {
+            text: cleaned,
+            fontFamily: state.fontFamily,
+            bold: state.bold,
+            italic: state.italic,
+            underline: state.underline ?? false,
+            strike: state.strike ?? false,
+            isCode: state.isCode ?? false,
+            unicode: state.unicode,
+            href: state.href,
+          };
+
+          const previous = runs[runs.length - 1];
+          if (previous && !isLineBreak && previous.text !== '\n' && sameInlineRunStyle(previous, run)) {
+            previous.text += cleaned;
+          } else {
+            runs.push(run);
+          }
+        };
+
+        const walk = (
+          node: Node,
+          state: InlineBaseState & { underline?: boolean; strike?: boolean; isCode?: boolean; href?: string }
+        ) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            appendText(node.textContent ?? '', state);
+            return;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+          const element = node as Element;
+          if (element.closest('.katex, .katex-display')) {
+            appendText(` ${MATH_FALLBACK_TEXT} `, state);
+            return;
+          }
+
+          const tag = element.tagName.toLowerCase();
+          if (tag === 'br') {
+            appendText('\n', state);
+            return;
+          }
+          if (tag === 'img') {
+            const alt = element.getAttribute('alt');
+            if (alt) appendText(`[Image: ${alt}]`, state);
+            return;
+          }
+
+          const next = { ...state };
+          if (tag === 'strong' || tag === 'b') next.bold = true;
+          if (tag === 'em' || tag === 'i') next.italic = true;
+          if (tag === 'del' || tag === 's' || tag === 'strike') next.strike = true;
+          if (tag === 'u' || tag === 'ins') next.underline = true;
+          if (tag === 'code' || tag === 'kbd' || tag === 'samp' || tag === 'tt') {
+            next.fontFamily = codePdfFont;
+            next.unicode = codeUnicode;
+            next.isCode = true;
+          }
+          if (tag === 'a') {
+            const href = element.getAttribute('href');
+            if (href) next.href = href;
+          }
+
+          for (const child of Array.from(element.childNodes)) {
+            walk(child, next);
+          }
+        };
+
+        const baseState = { ...base, underline: false, strike: false, isCode: false, href: undefined };
+        for (const child of Array.from(root.childNodes)) {
+          walk(child, baseState);
+        }
+        return runs;
+      };
+
+      const measureInlineText = (text: string, run: InlineRun, fontSize: number): number => {
+        pdf.setFont(run.fontFamily, resolveInlineFontStyle(run));
+        pdf.setFontSize(fontSize);
+        return pdf.getTextWidth(text);
+      };
+
+      const wrapInlineRuns = (
+        runs: InlineRun[],
+        maxWidth: number,
+        fontSize: number
+      ): RenderedLine[] => {
+        const lines: RenderedLine[] = [];
+        let current: RenderedLine = [];
+        let currentWidth = 0;
+        let pendingSpace = false;
+
+        const addSegment = (run: InlineRun, text: string) => {
+          if (!text) return;
+          const width = measureInlineText(text, run, fontSize);
+          const previous = current[current.length - 1];
+          if (previous && sameInlineRunStyle(previous, run)) {
+            previous.text += text;
+            previous.width += width;
+          } else {
+            current.push({ ...run, text, width });
+          }
+          currentWidth += width;
+        };
+
+        const flushLine = () => {
+          lines.push(current);
+          current = [];
+          currentWidth = 0;
+          pendingSpace = false;
+        };
+
+        for (const run of runs) {
+          if (run.text === '\n') {
+            flushLine();
+            continue;
+          }
+
+          for (const part of run.text.split(/(\s+)/)) {
+            if (!part) continue;
+            if (/^\s+$/.test(part)) {
+              if (current.length > 0) pendingSpace = true;
+              continue;
+            }
+
+            let remaining = part;
+            while (remaining.length > 0) {
+              const wordWidth = measureInlineText(remaining, run, fontSize);
+              const spaceWidth =
+                current.length > 0 && pendingSpace
+                  ? measureInlineText(' ', run, fontSize)
+                  : 0;
+
+              if (currentWidth + spaceWidth + wordWidth <= maxWidth) {
+                if (spaceWidth > 0) addSegment(run, ' ');
+                addSegment(run, remaining);
+                pendingSpace = false;
+                remaining = '';
+                continue;
+              }
+
+              if (current.length > 0) {
+                flushLine();
+                continue;
+              }
+
+              // A single word wider than the available line: split by character
+              // so long URLs or identifiers still stay inside the page.
+              let chunk = '';
+              for (const character of remaining) {
+                const candidate = chunk + character;
+                if (chunk.length > 0 && measureInlineText(candidate, run, fontSize) > maxWidth) {
+                  break;
+                }
+                chunk = candidate;
+              }
+              if (!chunk) chunk = Array.from(remaining)[0] ?? '';
+              addSegment(run, chunk);
+              remaining = remaining.slice(chunk.length);
+              if (remaining.length > 0) flushLine();
+            }
+          }
+        }
+
+        if (current.length > 0 || lines.length === 0) {
+          lines.push(current);
+        }
+        return lines;
+      };
+
+      const addLinkAnnotation = (
+        href: string | undefined,
+        x: number,
+        baselineY: number,
+        width: number,
+        fontSize: number
+      ) => {
+        if (!href || width <= 0) return;
+        const rect = {
+          page: pdf.getNumberOfPages(),
+          x,
+          y: baselineY - fontSize * 0.30,
+          width,
+          height: Math.max(2, fontSize * 0.35),
+        };
+        if (href.startsWith('#')) {
+          pendingPdfLinks.push({ ...rect, targetId: href.slice(1) });
+        } else if (!href.toLowerCase().startsWith('javascript:')) {
+          pendingPdfLinks.push({ ...rect, url: href });
+        }
+      };
+
+      const renderInlineRuns = (
+        runs: InlineRun[],
+        options: {
+          leftX: number;
+          textX: number;
+          maxWidth: number;
+          fontSize?: number;
+          lineSpacing?: number;
+          prefix?: InlineRun;
+        }
+      ) => {
+        if (!runs.some((run) => run.text.trim().length > 0)) return;
+
+        const fontSize = options.fontSize ?? settings.fontSize.body;
+        const lineSpacing = options.lineSpacing ?? 1.2;
+        const lines = wrapInlineRuns(runs, Math.max(10, options.maxWidth), fontSize);
+        const renderedLineHeight = fontSize * 0.35 * lineSpacing;
+        let prefixDrawn = false;
+
+        for (const line of lines) {
+          checkPageBreak(renderedLineHeight);
+          const baselineY = yPosition;
+
+          if (!prefixDrawn && options.prefix && line.length > 0) {
+            pdf.setFont(options.prefix.fontFamily, resolveInlineFontStyle(options.prefix));
+            pdf.setFontSize(fontSize);
+            pdf.text(options.prefix.text, options.leftX, baselineY);
+            addLinkAnnotation(options.prefix.href, options.leftX, baselineY, measureInlineText(options.prefix.text, options.prefix, fontSize), fontSize);
+            prefixDrawn = true;
+          }
+
+          let cursorX = options.textX;
+          for (const segment of line) {
+            pdf.setFont(segment.fontFamily, resolveInlineFontStyle(segment));
+            pdf.setFontSize(fontSize);
+
+            if (segment.isCode) {
+              pdf.setFillColor(243, 244, 246);
+              pdf.rect(
+                cursorX - 0.2,
+                baselineY - fontSize * 0.30,
+                segment.width + 0.4,
+                Math.max(2, fontSize * 0.38),
+                'F'
+              );
+            }
+
+            pdf.text(segment.text, cursorX, baselineY);
+
+            if (segment.underline) {
+              pdf.setDrawColor(40, 40, 40);
+              pdf.setLineWidth(0.2);
+              pdf.line(
+                cursorX,
+                baselineY + fontSize * 0.06,
+                cursorX + segment.width,
+                baselineY + fontSize * 0.06
+              );
+            }
+            if (segment.strike) {
+              pdf.setDrawColor(40, 40, 40);
+              pdf.setLineWidth(0.25);
+              pdf.line(
+                cursorX,
+                baselineY - fontSize * 0.10,
+                cursorX + segment.width,
+                baselineY - fontSize * 0.10
+              );
+            }
+
+            addLinkAnnotation(segment.href, cursorX, baselineY, segment.width, fontSize);
+            cursorX += segment.width;
+          }
+
+          yPosition += renderedLineHeight;
+        }
+      };
+
+      const bodyInlineBase: InlineBaseState = {
+        fontFamily: bodyPdfFont,
+        bold: false,
+        italic: false,
+        unicode: bodyUnicode,
+      };
+
       // Process inline elements within a container
       const processInlineText = (element: Element): void => {
-        const fullText = getCleanTextContent(element, false);
-        
-        if (fullText.trim()) {
-          pdf.setFont(bodyPdfFont, 'normal');
-          pdf.setFontSize(settings.fontSize.body);
-          const lines = pdf.splitTextToSize(fullText, maxWidth);
-          renderLines(lines, margin, 1.2, settings.fontSize.body);
-        }
+        const runs = collectInlineRuns(element, bodyInlineBase);
+        renderInlineRuns(runs, {
+          leftX: margin,
+          textX: margin,
+          maxWidth,
+          fontSize: settings.fontSize.body,
+          lineSpacing: 1.2,
+        });
       };
 
       // Render ordered and unordered lists (also reused by the footnotes section)
@@ -209,34 +586,33 @@ export const useTextPdfExport = () => {
           itemContent.querySelectorAll('ul, ol, .data-footnote-backref').forEach((nodeToRemove) =>
             nodeToRemove.remove()
           );
-          const text = getCleanTextContent(itemContent, false);
+          const runs = collectInlineRuns(itemContent, bodyInlineBase);
           const bullet = isOrdered ? `${itemNumber}. ` : '• ';
           const listX = margin + 5 + (depth * 5);
           const availableWidth = pageWidth - settings.margins.right - listX;
 
-          if (text.trim()) {
+          if (runs.some((run) => run.text.trim().length > 0)) {
             pdf.setFont(bodyPdfFont, 'normal');
             pdf.setFontSize(settings.fontSize.body);
 
             const bulletWidth = pdf.getTextWidth(bullet);
-            const lines = pdf.splitTextToSize(text, Math.max(10, availableWidth - bulletWidth));
-            if (lines.length > 0) {
-              const anchor = li.querySelector('a');
-              const href = anchor?.getAttribute('href');
-              if (href?.startsWith('#')) {
-                checkPageBreak(lineHeight * 1.2);
-                pendingPdfLinks.push({
-                  page: pdf.getNumberOfPages(),
-                  x: listX + bulletWidth,
-                  y: yPosition - lineHeight * 1.2,
-                  width: Math.min(pdf.getTextWidth(text), availableWidth - bulletWidth),
-                  height: lineHeight * 1.2,
-                  targetId: href.slice(1)
-                });
-              }
-              renderLines([bullet + lines[0]], listX, 1.2, settings.fontSize.body);
-              renderLines(lines.slice(1), listX + bulletWidth, 1.2, settings.fontSize.body);
-            }
+            renderInlineRuns(runs, {
+              leftX: listX,
+              textX: listX + bulletWidth,
+              maxWidth: Math.max(10, availableWidth - bulletWidth),
+              fontSize: settings.fontSize.body,
+              lineSpacing: 1.2,
+              prefix: {
+                text: bullet,
+                fontFamily: bodyPdfFont,
+                bold: false,
+                italic: false,
+                underline: false,
+                strike: false,
+                isCode: false,
+                unicode: bodyUnicode,
+              },
+            });
             yPosition += 1; // Reduced spacing
           }
 
@@ -440,7 +816,11 @@ export const useTextPdfExport = () => {
           case 'table': {
             yPosition += 5;
 
-            type TableCellData = { text: string; align: TableCellAlignment };
+            type TableCellData = {
+              text: string;
+              runs: InlineRun[];
+              align: TableCellAlignment;
+            };
             type TableRowData = TableCellData[];
 
             const extractCells = (row: Element): TableCellData[] =>
@@ -448,6 +828,7 @@ export const useTextPdfExport = () => {
                 .filter((child) => ['th', 'td'].includes(child.tagName.toLowerCase()))
                 .map((cell) => ({
                   text: getCleanTextContent(cell, false),
+                  runs: collectInlineRuns(cell, bodyInlineBase),
                   align: getTableCellAlignment(cell),
                 }));
 
@@ -473,7 +854,7 @@ export const useTextPdfExport = () => {
               );
               const normalizeRow = (row: TableCellData[]): TableRowData =>
                 Array.from({ length: numCols }, (_, index) =>
-                  row[index] ?? { text: '', align: 'left' as const }
+                  row[index] ?? { text: '', runs: [], align: 'left' as const }
                 );
 
               const headerRows = headerRowsRaw.map(normalizeRow);
@@ -523,11 +904,45 @@ export const useTextPdfExport = () => {
                 runningX += width;
               });
 
-              const layoutRow = (row: TableRowData): string[][] =>
-                row.map((cell, colIndex) =>
-                  pdf.splitTextToSize(cell.text, Math.max(4, colWidths[colIndex] - cellPadding))
+              const layoutCell = (
+                cell: TableCellData,
+                colIndex: number,
+                isHeader: boolean
+              ): RenderedLine[] => {
+                const cellWidth = Math.max(4, colWidths[colIndex] - cellPadding);
+                const runs = cell.runs
+                  .filter((run) => run.text.length > 0)
+                  .map((run) => (isHeader ? { ...run, bold: true } : run));
+                if (runs.length === 0) return [];
+
+                const first = runs[0];
+                const uniform = runs.every(
+                  (run) =>
+                    run.fontFamily === first.fontFamily &&
+                    run.bold === first.bold &&
+                    run.italic === first.italic &&
+                    !run.underline &&
+                    !run.strike &&
+                    !run.href
                 );
-              const rowHeightFor = (lines: string[][]): number =>
+
+                if (uniform) {
+                  pdf.setFont(first.fontFamily, resolveInlineFontStyle(first));
+                  pdf.setFontSize(tableFontSize);
+                  return (pdf.splitTextToSize(cell.text, cellWidth) as string[]).map(
+                    (line: string) => {
+                      const width = measureInlineText(line, first, tableFontSize);
+                      return line ? [{ ...first, text: line, width }] : [];
+                    }
+                  );
+                }
+
+                return wrapInlineRuns(runs, cellWidth, tableFontSize);
+              };
+
+              const layoutRow = (row: TableRowData, isHeader: boolean): RenderedLine[][] =>
+                row.map((cell, colIndex) => layoutCell(cell, colIndex, isHeader));
+              const rowHeightFor = (lines: RenderedLine[][]): number =>
                 Math.max(
                   lineHeight * 2.5,
                   ...lines.map((cellLines) => cellLines.length * lineSpacing + 4)
@@ -539,7 +954,7 @@ export const useTextPdfExport = () => {
 
               const drawTableRow = (
                 row: TableRowData,
-                cellLines: string[][],
+                cellLines: RenderedLine[][],
                 rowHeight: number,
                 isHeader: boolean
               ) => {
@@ -563,15 +978,58 @@ export const useTextPdfExport = () => {
                   const blockHeight = lines.length * lineSpacing;
                   const firstBaseline = rowTop + Math.max(2, (rowHeight - blockHeight) / 2) + lineHeight;
 
-                  lines.forEach((line, lineIndex) => {
-                    const lineWidth = pdf.getTextWidth(line);
+                  lines.forEach((segments, lineIndex) => {
+                    if (segments.length === 0) return;
+                    const lineWidth = segments.reduce((total, segment) => total + segment.width, 0);
                     let textX = x + 2;
                     if (cell.align === 'center') {
                       textX = x + Math.max(2, (width - lineWidth) / 2);
                     } else if (cell.align === 'right') {
                       textX = x + Math.max(2, width - 2 - lineWidth);
                     }
-                    pdf.text(line, textX, firstBaseline + lineIndex * lineSpacing);
+                    const baselineY = firstBaseline + lineIndex * lineSpacing;
+
+                    for (const segment of segments) {
+                      pdf.setFont(segment.fontFamily, resolveInlineFontStyle(segment));
+                      pdf.setFontSize(tableFontSize);
+
+                      if (segment.isCode) {
+                        pdf.setFillColor(243, 244, 246);
+                        pdf.rect(
+                          textX - 0.2,
+                          baselineY - tableFontSize * 0.30,
+                          segment.width + 0.4,
+                          Math.max(2, tableFontSize * 0.38),
+                          'F'
+                        );
+                      }
+
+                      pdf.text(segment.text, textX, baselineY);
+
+                      if (segment.underline) {
+                        pdf.setDrawColor(40, 40, 40);
+                        pdf.setLineWidth(0.2);
+                        pdf.line(
+                          textX,
+                          baselineY + tableFontSize * 0.06,
+                          textX + segment.width,
+                          baselineY + tableFontSize * 0.06
+                        );
+                      }
+                      if (segment.strike) {
+                        pdf.setDrawColor(40, 40, 40);
+                        pdf.setLineWidth(0.25);
+                        pdf.line(
+                          textX,
+                          baselineY - tableFontSize * 0.10,
+                          textX + segment.width,
+                          baselineY - tableFontSize * 0.10
+                        );
+                      }
+
+                      addLinkAnnotation(segment.href, textX, baselineY, segment.width, tableFontSize);
+                      textX += segment.width;
+                    }
                   });
                 });
 
@@ -579,7 +1037,7 @@ export const useTextPdfExport = () => {
               };
 
               const headerLayouts = headerRows.map((row) => {
-                const lines = layoutRow(row);
+                const lines = layoutRow(row, true);
                 return { row, lines, height: rowHeightFor(lines) };
               });
               const headerHeight = headerLayouts.reduce(
@@ -594,7 +1052,7 @@ export const useTextPdfExport = () => {
               };
 
               const bodyLayouts = bodyRows.map((row) => {
-                const lines = layoutRow(row);
+                const lines = layoutRow(row, false);
                 return { row, lines, height: rowHeightFor(lines) };
               });
 
@@ -684,6 +1142,13 @@ export const useTextPdfExport = () => {
       }
 
       for (const link of pendingPdfLinks) {
+        if (link.url) {
+          pdf.setPage(link.page);
+          pdf.link(link.x, link.y, link.width, link.height, { url: link.url });
+          continue;
+        }
+        if (!link.targetId) continue;
+
         const target = headingPositions.get(link.targetId);
         if (!target) continue;
 
@@ -718,7 +1183,8 @@ export const useTextPdfExport = () => {
     settings: PdfSettings
   ) => {
     const { pdf, fileName: outputName } = await generateTextPdf(htmlContent, fileName, settings);
-    pdf.save(`${outputName}.pdf`);
+    const blob = await fixPdfFontCollectionsBlob(pdf.output('blob') as Blob);
+    downloadBlob(blob, `${outputName}.pdf`);
   };
 
   const exportTextToPdfBlob = async (
@@ -727,7 +1193,7 @@ export const useTextPdfExport = () => {
     settings: PdfSettings
   ): Promise<Blob> => {
     const { pdf } = await generateTextPdf(htmlContent, fileName, settings);
-    return pdf.output('blob') as Blob;
+    return fixPdfFontCollectionsBlob(pdf.output('blob') as Blob);
   };
 
   return { exportTextToPdf, exportTextToPdfBlob };

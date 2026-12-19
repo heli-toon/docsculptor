@@ -104,11 +104,106 @@ async function registerFontFamily(
       pdf.addFileToVFS(fileName, data);
       pdf.addFont(fileName, family.jsPdfName, style);
     }
+    // There is no dedicated bold-italic TTF asset, so reuse the bold face.
+    // Registering the style lets `<strong><em>` text render as bold instead of
+    // falling back to an unrelated built-in font.
+    const boldFace =
+      faceData.find(({ style }) => style === 'bold') ?? faceData[0];
+    if (boldFace) {
+      pdf.addFont(family.faces[boldFace.style].fileName, family.jsPdfName, 'bolditalic');
+    }
     return true;
   } catch (error) {
     console.warn(`Failed to register embedded font "${family.label}"; using fallback.`, error);
     return false;
   }
+}
+
+const CID_ORDERING_REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
+  ['/Ordering (Identity-H)', '/Ordering (Identity)'],
+  ['/Ordering (Adobe-Identity-H)', '/Ordering (Identity)'],
+];
+
+function asciiBytes(text: string): Uint8Array {
+  const bytes = new Uint8Array(text.length);
+  for (let index = 0; index < text.length; index += 1) {
+    bytes[index] = text.charCodeAt(index) & 0xff;
+  }
+  return bytes;
+}
+
+function replaceAsciiBytes(
+  source: Uint8Array,
+  pattern: Uint8Array,
+  replacement: Uint8Array
+): Uint8Array {
+  if (pattern.length === 0 || source.length < pattern.length) return source;
+
+  const chunks: Uint8Array[] = [];
+  let searchFrom = 0;
+  let matchStart = 0;
+  let replaced = false;
+
+  const isMatchAt = (offset: number): boolean => {
+    for (let index = 0; index < pattern.length; index += 1) {
+      if (source[offset + index] !== pattern[index]) return false;
+    }
+    return true;
+  };
+
+  while (searchFrom <= source.length - pattern.length) {
+    if (!isMatchAt(searchFrom)) {
+      searchFrom += 1;
+      continue;
+    }
+    if (searchFrom > matchStart) {
+      chunks.push(source.subarray(matchStart, searchFrom));
+    }
+    chunks.push(replacement);
+    replaced = true;
+    searchFrom += pattern.length;
+    matchStart = searchFrom;
+  }
+
+  if (!replaced) return source;
+
+  if (matchStart < source.length) {
+    chunks.push(source.subarray(matchStart));
+  }
+
+  const totalLength = chunks.reduce((total, chunk) => total + chunk.length, 0);
+  const result = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return result;
+}
+
+/**
+ * jsPDF writes `/Ordering (Identity-H)` into embedded CID font descriptors,
+ * which Poppler reports as the unknown character collection
+ * `Adobe-Identity-H`. The PDF spec expects the ordering name `Identity` for
+ * Identity-H encoded TrueType fonts, so rewrite that dictionary entry before
+ * the document is saved.
+ */
+export function fixPdfFontCharacterCollections(pdfBytes: Uint8Array): Uint8Array {
+  let result = pdfBytes;
+  for (const [pattern, replacement] of CID_ORDERING_REPLACEMENTS) {
+    result = replaceAsciiBytes(result, asciiBytes(pattern), asciiBytes(replacement));
+  }
+  return result;
+}
+
+/** Applies the CID ordering fix to a generated PDF blob. */
+export async function fixPdfFontCollectionsBlob(blob: Blob): Promise<Blob> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const fixed = fixPdfFontCharacterCollections(bytes);
+  if (fixed === bytes) return blob;
+  return new Blob([fixed.buffer as ArrayBuffer], {
+    type: blob.type || 'application/pdf',
+  });
 }
 
 /**
