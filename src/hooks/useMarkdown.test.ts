@@ -98,6 +98,20 @@ describe('GFM table alignment', () => {
   });
 });
 
+describe('GFM tables and images', () => {
+  it('keeps local image sources and titles in rendered markdown', async () => {
+    const html = await renderDocumentToHtml(
+      '![DocSculptor logo](/logo.png "DocSculptor Logo")',
+      'markdown'
+    );
+    const image = toContainer(html).querySelector('img');
+
+    expect(image?.getAttribute('src')).toBe('/logo.png');
+    expect(image?.getAttribute('alt')).toBe('DocSculptor logo');
+    expect(image?.getAttribute('title')).toBe('DocSculptor Logo');
+  });
+});
+
 describe('Pandoc/ChatGPT-style math delimiters', () => {
   it('renders inline and display math through KaTeX with escaped underscores normalized', async () => {
     const html = await renderDocumentToHtml(

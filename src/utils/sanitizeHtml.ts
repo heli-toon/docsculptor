@@ -138,7 +138,11 @@ export const sanitizeHtml = (html: string): string =>
     ALLOWED_ATTR,
     ALLOWED_TAGS,
     ALLOW_DATA_ATTR: false,
-    ALLOWED_URI_REGEXP: /^(?:#|(?:(?:https?|mailto):|data:image\/(?:gif|jpe?g|png|webp);))/i,
+    // Allow anchors, web/mail links, inline raster images, and local relative
+    // asset paths (e.g. `/logo.png`) used by the showcase document. Protocol-
+    // relative URLs (`//host`) remain blocked.
+    ALLOWED_URI_REGEXP:
+      /^(?:#|(?:(?:https?|mailto):|data:image\/(?:gif|jpe?g|png|webp);)|(?!\/\/)(?:\/|\.{1,2}\/)?[^\s:]+$)/i,
     // Attributes whose values are not URLs still run through the URI check
     // above unless they are declared URI-safe. Keep numeric/boolean GFM and
     // table attributes intact.

@@ -182,23 +182,23 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - The document also claims support for features it does not test (task lists, images, email links, Mermaid, footnotes).
 
 ### Deliverables
-- [ ] Fix Heading 5/6 to `#####` / `######`.
-- [ ] Add real task-list checkboxes and verify they render as checked/unchecked items.
-- [ ] Add a working email link (`<mailto:...>` or `[Email](mailto:...)`).
-- [ ] Add at least one actual inline image (preferably a local asset) alongside the syntax examples.
-- [ ] Add language identifiers to every code fence (`python`, `javascript`, `html`, `sql`, `bash`, `json`, `mermaid`).
-- [ ] Restore line breaks in the Python snippet.
-- [ ] Add alignment colons to the Section 8 table.
-- [ ] Add actual horizontal rules for all three syntaxes in Section 9.
-- [ ] Rewrite Section 12 with valid GFM footnote definitions (`[^1]: ...`) and verify the footnote section.
-- [ ] Either replace the definition-list example with supported syntax or explicitly label it as unsupported.
-- [ ] Add real Mermaid flowcharts, sequence diagrams, and ER diagrams under Section 15.
-- [ ] Re-export and confirm every section demonstrates the feature named in its heading.
+- [x] Fix Heading 5/6 to `#####` / `######`.
+- [x] Add real task-list checkboxes and verify they render as checked/unchecked items.
+- [x] Add a working email link (`<mailto:...>` or `[Email](mailto:...)`).
+- [x] Add at least one actual inline image (preferably a local asset) alongside the syntax examples.
+- [x] Add language identifiers to every code fence (`python`, `javascript`, `html`, `sql`, `bash`, `json`, `mermaid`).
+- [x] Restore line breaks in the Python snippet.
+- [x] Add alignment colons to the Section 8 table.
+- [x] Add actual horizontal rules for all three syntaxes in Section 9.
+- [x] Rewrite Section 12 with valid GFM footnote definitions (`[^1]: ...`) and verify the footnote section.
+- [x] Either replace the definition-list example with supported syntax or explicitly label it as unsupported.
+- [x] Add real Mermaid flowcharts, sequence diagrams, and ER diagrams under Section 15.
+- [x] Re-export and confirm every section demonstrates the feature named in its heading.
 
 ### Acceptance Check
-- [ ] Every numbered section of `showcase.md` produces visible output for the feature it claims to demonstrate.
-- [ ] The export contains rendered horizontal rules, task checkboxes, an image, a footnote section, and three Mermaid diagrams.
-- [ ] No section is empty and no heading level is mislabeled.
+- [x] Every numbered section of `showcase.md` produces visible output for the feature it claims to demonstrate.
+- [x] The export contains rendered horizontal rules, task checkboxes, an image, a footnote section, and three Mermaid diagrams.
+- [x] No section is empty and no heading level is mislabeled.
 
 ---
 
