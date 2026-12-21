@@ -138,6 +138,14 @@ yarn build
 | Table of Contents | Toggle | Auto-generate TOC from headings |
 | Page Numbers | Style & Position | Customizable numbering (Simple, Total, Accent) |
 
+### Fonts & Offline Rendering
+
+- **Consistent Default Stack**: Body and headings default to the self-hosted **Inter** family (`"Inter", system-ui, sans-serif`) so documents render in a proportional sans-serif font across Linux, macOS, and Windows instead of depending on host `system-ui` mappings.
+- **Host-Native Opt-In**: **System Sans** (`system-ui, sans-serif`) remains available in the Body and Headings font selectors for users who want OS-native rendering.
+- **Offline & PDF Fallbacks**:
+  - **Preview & Image PDF**: Bundled `@fontsource` web fonts (`Inter`, `Roboto`, `Open Sans`, `Merriweather`, `Lora`, `EB Garamond`, `JetBrains Mono`, `Fira Code`, `Source Code Pro`) are served locally for offline/PWA use and awaited before image capture.
+  - **Text PDF**: Embeds bundled Unicode TTF fonts (`Inter` and metric-compatible `Liberation Sans`, `Liberation Serif`, and `Liberation Mono`), automatically falling back to jsPDF's built-in `helvetica`, `times`, or `courier` families if a TTF asset fails to load.
+
 ### Markdown Features
 
 DocSculptor supports GitHub Flavored Markdown including:

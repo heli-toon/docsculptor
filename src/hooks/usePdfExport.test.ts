@@ -279,4 +279,70 @@ describe('usePdfExport Image Mode page breaks', () => {
       Array.from(element.querySelectorAll('td')).map((cell) => (cell as HTMLElement).style.textAlign)
     ).toEqual(['center', 'right']);
   });
+
+  it('loads concrete Inter font faces before capture and preserves heading hierarchy vs body and code', async () => {
+    const loadCalls: string[] = [];
+    let resolvedReady = false;
+    const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
+
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: {
+        load: vi.fn(async (fontSpec: string) => {
+          loadCalls.push(fontSpec);
+          return [];
+        }),
+        get ready() {
+          resolvedReady = true;
+          return Promise.resolve(document.fonts);
+        },
+      },
+    });
+
+    try {
+      const { result } = renderHook(() => usePdfExport());
+
+      await result.current.exportToPdf(
+        '<h1>H1</h1><h2>H2</h2><h3>H3</h3><h4>H4</h4><h5>H5</h5><h6>H6</h6>' +
+          '<p>Body copy with <em>italic</em> and <code>inlineCode()</code></p>',
+        'default-font-hierarchy',
+        { ...DEFAULT_PDF_SETTINGS, exportMode: 'image' }
+      );
+
+      expect(resolvedReady).toBe(true);
+      expect(loadCalls).toEqual(
+        expect.arrayContaining([
+          `400 ${DEFAULT_PDF_SETTINGS.fontSize.body}px "Inter"`,
+          `italic 400 ${DEFAULT_PDF_SETTINGS.fontSize.body}px "Inter"`,
+          `700 ${DEFAULT_PDF_SETTINGS.fontSize.body}px "Inter"`,
+          `600 ${DEFAULT_PDF_SETTINGS.fontSize.headings}px "Inter"`,
+          `700 ${DEFAULT_PDF_SETTINGS.fontSize.headings}px "Inter"`,
+          `400 ${DEFAULT_PDF_SETTINGS.fontSize.code}px "Monaco"`,
+        ])
+      );
+
+      const element = capturedState.element!;
+      expect(element.style.fontFamily).toContain('Inter');
+
+      const headingSizes = [1, 2, 3, 4, 5, 6].map((level) => {
+        const heading = element.querySelector(`h${level}`) as HTMLElement;
+        expect(heading.style.fontFamily).toContain('Inter');
+        return parseFloat(heading.style.fontSize);
+      });
+
+      for (let i = 0; i < headingSizes.length - 1; i++) {
+        expect(headingSizes[i]).toBeGreaterThanOrEqual(headingSizes[i + 1]);
+      }
+      expect(headingSizes[0]).toBeGreaterThan(DEFAULT_PDF_SETTINGS.fontSize.body);
+
+      const code = element.querySelector('code') as HTMLElement;
+      expect(code.style.fontFamily).toContain('Monaco');
+    } finally {
+      if (originalFonts) {
+        Object.defineProperty(document, 'fonts', originalFonts);
+      } else {
+        delete (document as { fonts?: unknown }).fonts;
+      }
+    }
+  });
 });

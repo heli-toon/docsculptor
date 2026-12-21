@@ -146,9 +146,12 @@ export const CODE_FONT_OPTIONS: readonly FontOption[] = [
   },
 ] as const;
 
+const DEFAULT_PROSE_FONT =
+  PROSE_FONT_OPTIONS.find((option) => option.id === 'inter') ?? PROSE_FONT_OPTIONS[0];
+
 export const DEFAULT_FONTS = {
-  body: BODY_FONT_OPTIONS[0].value,
-  headings: HEADING_FONT_OPTIONS[0].value,
+  body: DEFAULT_PROSE_FONT.value,
+  headings: DEFAULT_PROSE_FONT.value,
   code: CODE_FONT_OPTIONS[0].value,
 } as const;
 

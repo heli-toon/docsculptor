@@ -254,7 +254,7 @@ export const buildPreviewContentStyles = (settings: PdfSettings): string => `
         position: relative;
         top: -1px;
         padding: 2px 10px;
-        font-family: system-ui, sans-serif;
+        font-family: "Inter", system-ui, sans-serif;
         font-size: 11px;
         font-weight: 600;
         letter-spacing: 0.05em;

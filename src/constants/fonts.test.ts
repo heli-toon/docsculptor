@@ -28,7 +28,16 @@ describe('Font registry', () => {
     );
   });
 
-  it('uses valid default fonts from the registry', () => {
+  it('uses bundled Inter by default for body and headings while keeping System Sans available', () => {
+    expect(DEFAULT_FONTS.body).toBe('"Inter", system-ui, sans-serif');
+    expect(DEFAULT_FONTS.headings).toBe('"Inter", system-ui, sans-serif');
+
+    const systemSansBody = BODY_FONT_OPTIONS.find((option) => option.id === 'system-sans');
+    const systemSansHeading = HEADING_FONT_OPTIONS.find((option) => option.id === 'system-sans');
+    expect(systemSansBody?.label).toBe('System Sans');
+    expect(systemSansBody?.value).toBe('system-ui, sans-serif');
+    expect(systemSansHeading).toEqual(systemSansBody);
+
     expect(BODY_FONT_OPTIONS.some((option) => option.value === DEFAULT_FONTS.body)).toBe(true);
     expect(HEADING_FONT_OPTIONS.some((option) => option.value === DEFAULT_FONTS.headings)).toBe(true);
     expect(CODE_FONT_OPTIONS.some((option) => option.value === DEFAULT_FONTS.code)).toBe(true);

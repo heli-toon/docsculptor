@@ -22,17 +22,48 @@ import {
   applyImageExportTypography,
 } from '../utils/imageExportStyling';
 
-const ensureFontsLoaded = async (settings: PdfSettings): Promise<void> => {
-  if (typeof document === 'undefined' || !('fonts' in document)) return;
+const GENERIC_FONT_FAMILIES = new Set([
+  'sans-serif',
+  'serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'system-ui',
+  'ui-sans-serif',
+  'ui-serif',
+  'ui-monospace',
+  'ui-rounded',
+]);
 
-  await Promise.allSettled([
-    document.fonts.load(`400 ${settings.fontSize.body}px ${settings.fonts.body}`),
-    document.fonts.load(`700 ${settings.fontSize.body}px ${settings.fonts.body}`),
-    document.fonts.load(`600 ${settings.fontSize.headings}px ${settings.fonts.headings}`),
-    document.fonts.load(`700 ${settings.fontSize.headings}px ${settings.fonts.headings}`),
-    document.fonts.load(`400 ${settings.fontSize.code}px ${settings.fonts.code}`),
-  ]);
-  await document.fonts.ready;
+const resolveConcreteFontTarget = (fontStack: string): string => {
+  const first = fontStack.split(',')[0]?.trim() ?? '';
+  const unquoted = first.replace(/^["']|["']$/g, '').trim();
+  if (!unquoted || GENERIC_FONT_FAMILIES.has(unquoted.toLowerCase())) {
+    return fontStack;
+  }
+  return `"${unquoted}"`;
+};
+
+const ensureFontsLoaded = async (settings: PdfSettings): Promise<void> => {
+  if (typeof document === 'undefined' || !('fonts' in document) || !document.fonts) return;
+
+  const bodyTarget = resolveConcreteFontTarget(settings.fonts.body);
+  const headingsTarget = resolveConcreteFontTarget(settings.fonts.headings);
+  const codeTarget = resolveConcreteFontTarget(settings.fonts.code);
+
+  if (typeof document.fonts.load === 'function') {
+    await Promise.allSettled([
+      document.fonts.load(`400 ${settings.fontSize.body}px ${bodyTarget}`),
+      document.fonts.load(`italic 400 ${settings.fontSize.body}px ${bodyTarget}`),
+      document.fonts.load(`700 ${settings.fontSize.body}px ${bodyTarget}`),
+      document.fonts.load(`600 ${settings.fontSize.headings}px ${headingsTarget}`),
+      document.fonts.load(`700 ${settings.fontSize.headings}px ${headingsTarget}`),
+      document.fonts.load(`400 ${settings.fontSize.code}px ${codeTarget}`),
+    ]);
+  }
+  if (document.fonts.ready) {
+    await document.fonts.ready;
+  }
 };
 
 export const usePdfExport = () => {

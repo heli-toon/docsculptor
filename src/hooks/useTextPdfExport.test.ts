@@ -496,7 +496,7 @@ describe('useTextPdfExport embedded Unicode fonts', () => {
     downloadBlobMock.mockClear();
   };
 
-  it('embeds Liberation TTF fonts and preserves accents, em dashes, and arrows', async () => {
+  it('embeds Inter TTF fonts by default and preserves accents, em dashes, and arrows', async () => {
     resetExportState();
     clearEmbeddedFontCache();
     vi.stubGlobal(
@@ -520,11 +520,11 @@ describe('useTextPdfExport embedded Unicode fonts', () => {
       .join('\n');
 
     expect(addFontMock).toHaveBeenCalledWith(
-      'LiberationSans-Regular.ttf',
-      'LiberationSans',
+      'Inter-Regular.ttf',
+      'Inter',
       'normal'
     );
-    expect(setFontMock).toHaveBeenCalledWith('LiberationSans', 'normal');
+    expect(setFontMock).toHaveBeenCalledWith('Inter', 'normal');
     expect(text).toContain('Café Résumé');
     expect(text).toContain('Naïve façade — 5 µm → done');
     expect(text).not.toContain('->');

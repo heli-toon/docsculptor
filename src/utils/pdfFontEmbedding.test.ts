@@ -27,46 +27,51 @@ describe('embedded PDF fonts', () => {
     vi.restoreAllMocks();
   });
 
-  it('registers Liberation TTF faces and resolves Unicode-capable family names', async () => {
+  it('registers Inter and Liberation Mono TTF faces for default settings', async () => {
     const fetchMock = successfulFetch();
     vi.stubGlobal('fetch', fetchMock);
 
     const pdf = createPdfTarget();
     const fonts = await registerEmbeddedPdfFonts(pdf, DEFAULT_PDF_SETTINGS);
 
-    // Default body/headings are sans-serif, default code is monospace.
-    expect(fonts.body).toBe('LiberationSans');
-    expect(fonts.headings).toBe('LiberationSans');
+    // Default body/headings use bundled Inter, default code uses LiberationMono.
+    expect(fonts.body).toBe('Inter');
+    expect(fonts.headings).toBe('Inter');
     expect(fonts.code).toBe('LiberationMono');
     expect(fonts.unicode).toEqual({ body: true, headings: true, code: true });
-    expect(fonts.embeddedFamilies.sort()).toEqual(['liberation-mono', 'liberation-sans']);
+    expect(fonts.embeddedFamilies.sort()).toEqual(['inter', 'liberation-mono']);
 
-    expect(pdf.addFileToVFS).toHaveBeenCalledWith('LiberationSans-Regular.ttf', 'AQID');
-    expect(pdf.addFont).toHaveBeenCalledWith(
-      'LiberationSans-Regular.ttf',
-      'LiberationSans',
-      'normal'
-    );
-    expect(pdf.addFont).toHaveBeenCalledWith(
-      'LiberationSans-Bold.ttf',
-      'LiberationSans',
-      'bold'
-    );
-    expect(pdf.addFont).toHaveBeenCalledWith(
-      'LiberationSans-Italic.ttf',
-      'LiberationSans',
-      'italic'
-    );
-    expect(pdf.addFont).toHaveBeenCalledWith(
-      'LiberationSans-Bold.ttf',
-      'LiberationSans',
-      'bolditalic'
-    );
+    expect(pdf.addFileToVFS).toHaveBeenCalledWith('Inter-Regular.ttf', 'AQID');
+    expect(pdf.addFont).toHaveBeenCalledWith('Inter-Regular.ttf', 'Inter', 'normal');
+    expect(pdf.addFont).toHaveBeenCalledWith('Inter-Bold.ttf', 'Inter', 'bold');
+    expect(pdf.addFont).toHaveBeenCalledWith('Inter-Italic.ttf', 'Inter', 'italic');
+    expect(pdf.addFont).toHaveBeenCalledWith('Inter-Bold.ttf', 'Inter', 'bolditalic');
     expect(pdf.addFont).toHaveBeenCalledWith(
       'LiberationMono-Regular.ttf',
       'LiberationMono',
       'normal'
     );
+  });
+
+  it('registers Liberation Sans TTF faces when System Sans is explicitly selected', async () => {
+    const fetchMock = successfulFetch();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pdf = createPdfTarget();
+    const fonts = await registerEmbeddedPdfFonts(pdf, {
+      ...DEFAULT_PDF_SETTINGS,
+      fonts: {
+        ...DEFAULT_PDF_SETTINGS.fonts,
+        body: 'system-ui, sans-serif',
+        headings: 'system-ui, sans-serif',
+      },
+    });
+
+    expect(fonts.body).toBe('LiberationSans');
+    expect(fonts.headings).toBe('LiberationSans');
+    expect(fonts.code).toBe('LiberationMono');
+    expect(fonts.embeddedFamilies.sort()).toEqual(['liberation-mono', 'liberation-sans']);
+    expect(pdf.addFileToVFS).toHaveBeenCalledWith('LiberationSans-Regular.ttf', 'AQID');
   });
 
   it('falls back to built-in jsPDF families when TTF files fail to load', async () => {
@@ -108,8 +113,8 @@ describe('embedded PDF fonts', () => {
     const pdf = createPdfTarget();
     const fonts = await registerEmbeddedPdfFonts(pdf, DEFAULT_PDF_SETTINGS);
 
-    expect(fonts.body).toBe('LiberationSans');
-    expect(fonts.headings).toBe('LiberationSans');
+    expect(fonts.body).toBe('Inter');
+    expect(fonts.headings).toBe('Inter');
     expect(fonts.code).toBe('courier');
     expect(fonts.unicode).toEqual({ body: true, headings: true, code: false });
   });

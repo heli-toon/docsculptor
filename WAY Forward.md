@@ -210,11 +210,11 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 - The PDF export also uses the same stack for headings and body, so a bad system mapping affects the whole document.
 
 ### Deliverables
-- [ ] Change the default Body and Heading stacks to a bundled, predictable family (for example `"Inter", system-ui, sans-serif`) or use a robust sans-serif fallback chain before `sans-serif`.
-- [ ] Keep “System Sans” as an explicit option for users who want host-native rendering.
-- [ ] Ensure `ensureFontsLoaded` loads the concrete family used by the export and that the image exporter waits for it.
-- [ ] Add a visual regression/screenshot test for the default font and heading hierarchy.
-- [ ] Document the font behavior and offline fallback in the README.
+- [x] Change the default Body and Heading stacks to a bundled, predictable family (for example `"Inter", system-ui, sans-serif`) or use a robust sans-serif fallback chain before `sans-serif`.
+- [x] Keep “System Sans” as an explicit option for users who want host-native rendering.
+- [x] Ensure `ensureFontsLoaded` loads the concrete family used by the export and that the image exporter waits for it.
+- [x] Add a visual regression/screenshot test for the default font and heading hierarchy.
+- [x] Document the font behavior and offline fallback in the README.
 
 ### Acceptance Check
 - [ ] Export `showcase.md` from a fresh profile and confirm body text renders in a proportional sans-serif font on Linux, macOS, and Windows.

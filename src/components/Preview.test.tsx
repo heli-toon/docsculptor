@@ -136,6 +136,8 @@ describe('Preview component', () => {
 
     expect(styleText).toContain('.preview-content h5 {');
     expect(styleText).toContain('font-weight: 600;');
+    expect(styleText).toContain('font-family: "Inter", system-ui, sans-serif;');
+    expect(styleText).toContain('font-family: Monaco, monospace;');
   });
 
   it('injects configured body, heading, and code fonts into preview styles', () => {
