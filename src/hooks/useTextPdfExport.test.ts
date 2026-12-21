@@ -463,6 +463,9 @@ describe('useTextPdfExport rich Markdown fallbacks', () => {
       expect.any(Number),
       { pageNumber: 1, top: expect.any(Number) }
     );
+    expect(setTextColorMock).toHaveBeenCalledWith(37, 99, 235);
+    expect(setDrawColorMock).toHaveBeenCalledWith(37, 99, 235);
+    expect(setTextColorMock).toHaveBeenCalledWith(0, 0, 0);
   });
 
   it('rewrites the embedded font character collection before returning a PDF blob', async () => {

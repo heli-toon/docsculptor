@@ -191,4 +191,21 @@ describe('image export typography', () => {
     expect(code.style.maxWidth).toBe('100%');
     expect(code.style.boxSizing).toBe('border-box');
   });
+
+  it('paints centered strikethroughs via linear-gradient instead of native line-through for html2canvas', () => {
+    const root = createRoot(
+      '<p><del>Deleted</del> and <s>struck</s> and <strike>legacy</strike></p>'
+    );
+
+    applyImageExportTypography(root, DEFAULT_PDF_SETTINGS);
+
+    for (const selector of ['del', 's', 'strike']) {
+      const el = root.querySelector(selector) as HTMLElement;
+      expect(el.style.textDecoration).toBe('none');
+      expect(el.style.backgroundImage).toContain('linear-gradient');
+      expect(el.style.backgroundPosition).toBe('0px 56%');
+      expect(el.style.backgroundSize).toBe('100% 1.25px');
+      expect(el.style.backgroundRepeat).toBe('no-repeat');
+    }
+  });
 });

@@ -336,7 +336,12 @@ export const useTextPdfExport = () => {
           }
           if (tag === 'a') {
             const href = element.getAttribute('href');
-            if (href) next.href = href;
+            if (href) {
+              next.href = href;
+              if (!element.closest('.footnotes')) {
+                next.underline = true;
+              }
+            }
           }
 
           for (const child of Array.from(element.childNodes)) {
@@ -467,6 +472,62 @@ export const useTextPdfExport = () => {
         }
       };
 
+      const LINK_TEXT_COLOR: readonly [number, number, number] = [37, 99, 235];
+      const DEFAULT_TEXT_COLOR: readonly [number, number, number] = [0, 0, 0];
+
+      const drawInlineSegment = (
+        segment: RenderedSegment,
+        x: number,
+        baselineY: number,
+        fontSize: number,
+        baseColor: readonly [number, number, number] = DEFAULT_TEXT_COLOR
+      ) => {
+        pdf.setFont(segment.fontFamily, resolveInlineFontStyle(segment));
+        pdf.setFontSize(fontSize);
+
+        if (segment.isCode) {
+          pdf.setFillColor(243, 244, 246);
+          pdf.rect(
+            x - 0.2,
+            baselineY - fontSize * 0.30,
+            segment.width + 0.4,
+            Math.max(2, fontSize * 0.38),
+            'F'
+          );
+        }
+
+        const activeColor = segment.href ? LINK_TEXT_COLOR : baseColor;
+        pdf.setTextColor(activeColor[0], activeColor[1], activeColor[2]);
+        pdf.text(segment.text, x, baselineY);
+
+        if (segment.underline) {
+          pdf.setDrawColor(activeColor[0], activeColor[1], activeColor[2]);
+          pdf.setLineWidth(0.2);
+          pdf.line(
+            x,
+            baselineY + fontSize * 0.06,
+            x + segment.width,
+            baselineY + fontSize * 0.06
+          );
+        }
+        if (segment.strike) {
+          pdf.setDrawColor(activeColor[0], activeColor[1], activeColor[2]);
+          pdf.setLineWidth(0.25);
+          pdf.line(
+            x,
+            baselineY - fontSize * 0.10,
+            x + segment.width,
+            baselineY - fontSize * 0.10
+          );
+        }
+
+        if (segment.href) {
+          pdf.setTextColor(baseColor[0], baseColor[1], baseColor[2]);
+        }
+
+        addLinkAnnotation(segment.href, x, baselineY, segment.width, fontSize);
+      };
+
       const renderInlineRuns = (
         runs: InlineRun[],
         options: {
@@ -500,44 +561,7 @@ export const useTextPdfExport = () => {
 
           let cursorX = options.textX;
           for (const segment of line) {
-            pdf.setFont(segment.fontFamily, resolveInlineFontStyle(segment));
-            pdf.setFontSize(fontSize);
-
-            if (segment.isCode) {
-              pdf.setFillColor(243, 244, 246);
-              pdf.rect(
-                cursorX - 0.2,
-                baselineY - fontSize * 0.30,
-                segment.width + 0.4,
-                Math.max(2, fontSize * 0.38),
-                'F'
-              );
-            }
-
-            pdf.text(segment.text, cursorX, baselineY);
-
-            if (segment.underline) {
-              pdf.setDrawColor(40, 40, 40);
-              pdf.setLineWidth(0.2);
-              pdf.line(
-                cursorX,
-                baselineY + fontSize * 0.06,
-                cursorX + segment.width,
-                baselineY + fontSize * 0.06
-              );
-            }
-            if (segment.strike) {
-              pdf.setDrawColor(40, 40, 40);
-              pdf.setLineWidth(0.25);
-              pdf.line(
-                cursorX,
-                baselineY - fontSize * 0.10,
-                cursorX + segment.width,
-                baselineY - fontSize * 0.10
-              );
-            }
-
-            addLinkAnnotation(segment.href, cursorX, baselineY, segment.width, fontSize);
+            drawInlineSegment(segment, cursorX, baselineY, fontSize);
             cursorX += segment.width;
           }
 
@@ -990,44 +1014,7 @@ export const useTextPdfExport = () => {
                     const baselineY = firstBaseline + lineIndex * lineSpacing;
 
                     for (const segment of segments) {
-                      pdf.setFont(segment.fontFamily, resolveInlineFontStyle(segment));
-                      pdf.setFontSize(tableFontSize);
-
-                      if (segment.isCode) {
-                        pdf.setFillColor(243, 244, 246);
-                        pdf.rect(
-                          textX - 0.2,
-                          baselineY - tableFontSize * 0.30,
-                          segment.width + 0.4,
-                          Math.max(2, tableFontSize * 0.38),
-                          'F'
-                        );
-                      }
-
-                      pdf.text(segment.text, textX, baselineY);
-
-                      if (segment.underline) {
-                        pdf.setDrawColor(40, 40, 40);
-                        pdf.setLineWidth(0.2);
-                        pdf.line(
-                          textX,
-                          baselineY + tableFontSize * 0.06,
-                          textX + segment.width,
-                          baselineY + tableFontSize * 0.06
-                        );
-                      }
-                      if (segment.strike) {
-                        pdf.setDrawColor(40, 40, 40);
-                        pdf.setLineWidth(0.25);
-                        pdf.line(
-                          textX,
-                          baselineY - tableFontSize * 0.10,
-                          textX + segment.width,
-                          baselineY - tableFontSize * 0.10
-                        );
-                      }
-
-                      addLinkAnnotation(segment.href, textX, baselineY, segment.width, tableFontSize);
+                      drawInlineSegment(segment, textX, baselineY, tableFontSize);
                       textX += segment.width;
                     }
                   });

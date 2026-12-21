@@ -91,7 +91,7 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 ### Acceptance Check
 - [ ] The Section 8 alignment table centers the middle column and right-aligns the last column.
 - [ ] The Section 20 compatibility table that spans pages 13–15 repeats its “Feature / Standard Markdown / ChatGPT rendering” header on each page.
-- [ ] No cell text is broken in the middle of a word in Text PDF mode.
+- [x] No cell text is broken in the middle of a word in Text PDF mode.
 
 ---
 
@@ -135,7 +135,7 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 ### Acceptance Check
 - [ ] Section 10 of `showcase.md` renders the quadratic formula, Pythagorean theorem, Gaussian distribution, summation, matrix, and integral as typeset math in the preview and Image PDF.
 - [ ] No raw `\(`, `\[`, `\frac`, or `\begin{bmatrix}` text appears in the exported PDF.
-- [ ] Text PDF mode still shows its clear math placeholder rather than raw LaTeX.
+- [x] Text PDF mode still shows its clear math placeholder rather than raw LaTeX.
 
 ---
 
@@ -158,9 +158,9 @@ This roadmap records the issues found while exporting `mdfeatureshowcase/showcas
 
 ### Acceptance Check
 - [ ] Text PDF export of `showcase.md` shows bold/italic text in Sections 2 and 16 instead of plain text.
-- [ ] The Section 17 emoji table has non-empty Symbol cells or a deliberate fallback label.
-- [ ] `pdftotext results.pdf` completes without font CMaps errors and extracts readable text.
-- [ ] Long tables repeat their header and external links are clickable.
+- [x] The Section 17 emoji table has non-empty Symbol cells or a deliberate fallback label.
+- [x] `pdftotext results.pdf` completes without font CMaps errors and extracts readable text.
+- [x] Long tables repeat their header and external links are clickable.
 
 ---
 

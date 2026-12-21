@@ -335,6 +335,18 @@ export const applyImageExportTypography = (
     }
   }
 
+  // html2canvas renders native CSS `text-decoration: line-through` near the top
+  // of the line box (like an overline) for bundled web fonts. Paint an explicit
+  // centered strike line so Image PDF matches the preview.
+  for (const strike of Array.from(root.querySelectorAll('del, s, strike'))) {
+    const element = strike as HTMLElement;
+    element.style.textDecoration = 'none';
+    element.style.backgroundImage = 'linear-gradient(currentColor, currentColor)';
+    element.style.backgroundPosition = '0 56%';
+    element.style.backgroundSize = '100% 1.25px';
+    element.style.backgroundRepeat = 'no-repeat';
+  }
+
   for (const code of Array.from(root.querySelectorAll('code'))) {
     const element = code as HTMLElement;
     element.style.fontFamily = settings.fonts.code;
